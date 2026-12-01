@@ -74482,6 +74482,9 @@ switch (step) {
     if (!r0) { step = 25; continue; }
     s.count___29920 = (0);
   case 25:
+    if (globals.Level___9943 == 3 && s.count___29920 > 0) {
+      s.count___29920 = Math.round(s.count___29920 * 0.6);
+    }
   case 26:
   case 27:
   case 28:
