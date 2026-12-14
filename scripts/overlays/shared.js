@@ -197,6 +197,58 @@ export function createI18n(isZhPage) {
 let scrollbarCompensated = false;
 let originalBodyPadding = '';
 let prevActiveElement = null;
+let inertedNodes = [];
+let activeTrapHandler = null;
+
+function getFocusableInModal(container) {
+  if (!container) return [];
+  const selectors = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(container.querySelectorAll(selectors)).filter((el) => {
+    if (!(el instanceof HTMLElement)) return false;
+    if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+    const style = window.getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  });
+}
+
+export function activateModalTrap(overlayEl) {
+  deactivateModalTrap();
+  if (!overlayEl || typeof document === 'undefined') return;
+  document.querySelectorAll('body > header, body > main, body > footer').forEach((node) => {
+    if (node instanceof HTMLElement && !node.hasAttribute('inert')) {
+      node.inert = true;
+      inertedNodes.push(node);
+    }
+  });
+  activeTrapHandler = (ev) => {
+    if (ev.key !== 'Tab') return;
+    const focusables = getFocusableInModal(overlayEl);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (ev.shiftKey) {
+      if (document.activeElement === first || !overlayEl.contains(document.activeElement)) {
+        ev.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !overlayEl.contains(document.activeElement)) {
+      ev.preventDefault();
+      first.focus();
+    }
+  };
+  document.addEventListener('keydown', activeTrapHandler);
+}
+
+export function deactivateModalTrap() {
+  if (activeTrapHandler) {
+    document.removeEventListener('keydown', activeTrapHandler);
+    activeTrapHandler = null;
+  }
+  while (inertedNodes.length) {
+    const node = inertedNodes.pop();
+    try { node.inert = false; } catch (_) {}
+  }
+}
 
 export function savePrevActiveElement() {
   prevActiveElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -228,6 +280,7 @@ export function unlockBodyScroll() {
 }
 
 export function resetBodyScrollState() {
+  deactivateModalTrap();
   try { document.body.style.overflow = ''; } catch (e) {}
   try { document.body.style.paddingRight = ''; } catch (e) {}
   scrollbarCompensated = false;

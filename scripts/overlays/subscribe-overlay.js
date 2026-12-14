@@ -1,4 +1,6 @@
 import {
+  activateModalTrap,
+  deactivateModalTrap,
   getRuntimeConfig,
   lockBodyScroll,
   restorePrevActiveElement,
@@ -158,7 +160,7 @@ function ensureSubscribeOverlay(i18n) {
     </style>
     <div class="pref-subscribe-dialog" role="dialog" aria-modal="true" aria-labelledby="pref-subscribe-title">
       <div class="pref-subscribe-header">
-        <h5 class="pref-subscribe-title" id="pref-subscribe-title">${i18n.subscribe.title}</h5>
+        <h2 class="pref-subscribe-title" id="pref-subscribe-title">${i18n.subscribe.title}</h2>
         <button type="button" class="pref-subscribe-close" aria-label="${i18n.subscribe.closeLabel}">${uiIcon('close')}</button>
       </div>
       <hr class="pref-divider" />
@@ -211,6 +213,7 @@ export function openSubscribeOverlay(i18n) {
   subscribeOverlay.classList.remove('is-closing');
   subscribeOverlay.classList.add('is-open');
   document.body.dataset.prefSubscribeLock = 'true';
+  activateModalTrap(subscribeOverlay);
 
   requestAnimationFrame(() => {
     try {
@@ -222,6 +225,7 @@ export function openSubscribeOverlay(i18n) {
         dlg.style.background = getComputedStyle(document.documentElement).getPropertyValue('--pref-dialog-bg') || '#fff';
         dlg.style.zIndex = '2147483647';
       }
+      (subscribeOverlay.querySelector('.pref-subscribe-input') || subscribeOverlay.querySelector('[data-subscribe-open]') || subscribeOverlay.querySelector('.pref-subscribe-close'))?.focus();
     } catch (e) {}
   });
 }
@@ -229,6 +233,7 @@ export function openSubscribeOverlay(i18n) {
 export function closeSubscribeOverlay() {
   if (!subscribeOverlay) return;
   subscribeOverlay.classList.add('is-closing');
+  deactivateModalTrap();
   setTimeout(() => {
     if (!subscribeOverlay) return;
     subscribeOverlay.classList.remove('is-open', 'is-closing');

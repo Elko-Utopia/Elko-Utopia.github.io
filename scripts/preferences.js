@@ -143,6 +143,29 @@ function initPreferences() {
   bindHeaderToggles();
 }
 
+function isEditableTarget(el) {
+  if (!el || !(el instanceof Element)) return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function bindGlobalSearchShortcut() {
+  if (window.__PREFS_SHORTCUT_BOUND__) return;
+  window.__PREFS_SHORTCUT_BOUND__ = true;
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
+    const isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+    const isModK = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k';
+    if (!isSlash && !isModK) return;
+    if (isEditableTarget(e.target) || isEditableTarget(document.activeElement)) return;
+    if (document.querySelector('arcade-player')) return;
+    if (document.querySelector('.is-open[role="dialog"], .pref-prefs-overlay.is-open, .pref-search-overlay.is-open, .pref-subscribe-overlay.is-open')) return;
+    e.preventDefault();
+    loadOverlays().then((mod) => mod.openSearchOverlay());
+  });
+}
+
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   window.openSearchOverlay     = () => loadOverlays().then((m) => m.openSearchOverlay());
   window.closeSearchOverlay    = () => overlaysModule?.closeSearchOverlay();
@@ -151,6 +174,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   window.openSubscribeOverlay  = () => loadOverlays().then((m) => m.openSubscribeOverlay());
   window.closeSubscribeOverlay = () => overlaysModule?.closeSubscribeOverlay();
 
+  bindGlobalSearchShortcut();
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initPreferences, { once: true });
   } else {

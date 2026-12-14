@@ -1,6 +1,8 @@
 import {
+  activateModalTrap,
   astroNavigate,
   basePath,
+  deactivateModalTrap,
   escapeHtml,
   isCurrentPathZh,
   lockBodyScroll,
@@ -123,7 +125,6 @@ function ensureSearchOverlay(i18n, isZhPage) {
         opacity: 0;
         transform: translateY(30px) scale(0.95);
         transition: opacity 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
-        will-change: transform, opacity;
       }
       .pref-search-overlay.is-open .pref-search-dialog {
         animation: dialogSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
@@ -136,7 +137,7 @@ function ensureSearchOverlay(i18n, isZhPage) {
     </style>
     <div class="pref-search-dialog" role="dialog" aria-modal="true" aria-labelledby="pref-search-title">
       <div class="pref-search-header">
-        <h5 class="pref-search-title" id="pref-search-title">${i18n.search.title}</h5>
+        <h2 class="pref-search-title" id="pref-search-title">${i18n.search.title}</h2>
         <button type="button" class="pref-search-close" aria-label="${i18n.search.closeLabel}">${uiIcon('close')}</button>
       </div>
       <hr class="pref-divider" />
@@ -232,6 +233,7 @@ export function openSearchOverlay(i18n, isZhPage) {
   searchOverlay.classList.remove('is-closing');
   searchOverlay.classList.add('is-open');
   document.body.dataset.prefSearchLock = 'true';
+  activateModalTrap(searchOverlay);
 
   requestAnimationFrame(() => {
     try {
@@ -252,6 +254,7 @@ export function openSearchOverlay(i18n, isZhPage) {
 export function closeSearchOverlay() {
   if (!searchOverlay) return;
   searchOverlay.classList.add('is-closing');
+  deactivateModalTrap();
   setTimeout(() => {
     searchOverlay?.classList.remove('is-open', 'is-closing');
     unlockBodyScroll();

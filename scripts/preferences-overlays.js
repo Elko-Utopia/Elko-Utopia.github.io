@@ -4,8 +4,10 @@
 */
 
 import {
+  activateModalTrap,
   applyTheme,
   createI18n,
+  deactivateModalTrap,
   ensureSharedOverlayStyles,
   isCurrentPathZh,
   lockBodyScroll,
@@ -75,7 +77,7 @@ function ensurePrefsOverlay() {
   prefsOverlay.className = 'pref-prefs-overlay';
   prefsOverlay.innerHTML = `
     <style>
-      .pref-prefs-overlay { position: fixed; inset: 0; display:none; align-items:center; justify-content:center; z-index:2147483647; background: var(--pref-overlay-bg-transparent); transition: background-color 0.25s ease; will-change: opacity; }
+      .pref-prefs-overlay { position: fixed; inset: 0; display:none; align-items:center; justify-content:center; overscroll-behavior: contain; z-index:2147483647; background: var(--pref-overlay-bg-transparent); transition: background-color 0.25s ease; will-change: opacity; }
       .pref-prefs-overlay.is-open { display:flex; background: var(--pref-overlay-bg); }
       .pref-prefs-overlay.is-closing { background: var(--pref-overlay-bg-transparent); }
       .pref-prefs-overlay .pref-dialog { width: min(460px, calc(100% - 32px)); background: var(--pref-dialog-bg); color: rgb(var(--black)); border: 1px solid var(--border-hairline, rgba(0,0,0,0.1)); border-radius: var(--radius-lg, 14px); box-shadow: var(--pref-dialog-shadow); overflow: hidden; font-family: var(--font-body, "Inter", "Noto Sans SC", sans-serif); opacity: 0; transform: translateY(30px) scale(0.95); transition: opacity 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); will-change: transform, opacity; }
@@ -101,7 +103,7 @@ function ensurePrefsOverlay() {
       .pref-prefs-overlay .pref-btn:hover { background: rgba(0,0,0,0.04); }
       html[data-theme="dark"] .pref-prefs-overlay .pref-btn:hover { background: rgba(255,255,255,0.04); }
       .pref-prefs-overlay .segmented { position: relative; display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 204px; background: var(--surface); border:1px solid var(--border-hairline, rgba(var(--gray),0.14)); border-radius:999px; padding:4px; gap:0; box-sizing:border-box; }
-      .pref-prefs-overlay .segmented::before { content: ''; position: absolute; top: 4px; left: 4px; width: calc(50% - 4px); height: calc(100% - 8px); background: var(--accent); border-radius: 999px; box-shadow: 0 3px 10px rgba(0,0,0,0.14); transform: translate3d(0, 0, 0); transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; z-index: 0; pointer-events: none; }
+      .pref-prefs-overlay .segmented::before { content: ''; position: absolute; top: 4px; left: 4px; width: calc(50% - 4px); height: calc(100% - 8px); background: var(--accent-solid, var(--accent)); border-radius: 999px; box-shadow: 0 3px 10px rgba(0,0,0,0.14); transform: translate3d(0, 0, 0); transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; z-index: 0; pointer-events: none; }
       .pref-prefs-overlay .segmented[data-active-index="1"]::before { transform: translate3d(100%, 0, 0); }
       .pref-prefs-overlay .segmented.is-instant::before { transition: none; }
       .pref-prefs-overlay .segmented .seg-btn { position: relative; z-index: 1; appearance:none; border:0; background:transparent; width:100%; padding:7px 8px; border-radius:999px; cursor:pointer; font-family: var(--font-body, "Inter", "Noto Sans SC", sans-serif); font-size:0.88rem; font-weight:600; white-space:nowrap; color: rgb(var(--gray-dark)); display:inline-flex; align-items:center; justify-content:center; gap:6px; transition: color 200ms ease; }
@@ -112,7 +114,7 @@ function ensurePrefsOverlay() {
 
     <div class="pref-dialog" role="dialog" aria-modal="true" aria-labelledby="pref-prefs-title">
       <div class="pref-header">
-        <h5 class="pref-title" id="pref-prefs-title">${i18n.preferences.title}</h5>
+        <h2 class="pref-title" id="pref-prefs-title">${i18n.preferences.title}</h2>
         <div>
           <button type="button" class="pref-close" aria-label="${i18n.preferences.closeLabel}">${uiIcon('close')}</button>
         </div>
@@ -222,13 +224,18 @@ function openPrefsOverlay() {
 
   prefsOverlay.classList.remove('is-closing');
   prefsOverlay.classList.add('is-open');
-  requestAnimationFrame(() => segs.forEach((s) => s.classList.remove('is-instant')));
+  activateModalTrap(prefsOverlay);
+  requestAnimationFrame(() => {
+    segs.forEach((s) => s.classList.remove('is-instant'));
+    try { (prefsOverlay.querySelector('.seg-btn.is-active') || prefsOverlay.querySelector('.pref-close'))?.focus(); } catch (e) {}
+  });
   document.body.dataset.prefSearchLock = 'true';
 }
 
 function closePrefsOverlay() {
   if (!prefsOverlay) return;
   prefsOverlay.classList.add('is-closing');
+  deactivateModalTrap();
   setTimeout(() => {
     try {
       if (prefsOverlay._resizeHandler) {

@@ -410,7 +410,7 @@
       "zh": {
         "title": "GAME 121：游戏开发导论",
         "description": "GAME 121 课程中的 Microsoft MakeCode Arcade 可玩作品，包含 Boss Rush 与小组合作项目 Village Vanguard。",
-        "excerpt": "指导教授：Cyril Guichard 一、Boss Rush 在小组合作开始之前，我先花了 3 天时间，用 Microsoft MakeCode Arcade 独立完成了 Boss Rush 这个个人项目，用来熟悉引擎流程、像素美术与战斗编程。 游戏以连续弹幕 Boss 战为核心，结合了各具特色的 Boss 机制、随机组合的弹幕模式，以及既能格挡又能投掷进攻的盾牌系统。 <ArcadePreview game=\"bossrush\" / 关于完整的 Boss 战斗设计、原创像…",
+        "excerpt": "指导教授：Cyril Guichard 一、Boss Rush 在小组合作开始之前，我先花了 3 天时间，用 Microsoft MakeCode Arcade 独立完成了 Boss Rush 这个个人项目，用来熟悉引擎流程、像素美术与战斗编程。 游戏以连续弹幕 Boss 战为核心，结合了各具特色的 Boss 机制、随机组合的弹幕模式，以及既能格挡又能投掷进攻的盾牌系统。 <ArcadePreview game=\"bossrush\" eager / 关于完整的 Boss 战斗…",
         "paragraphs": [
           "在小组合作开始之前，我先花了 3 天时间，用 Microsoft MakeCode Arcade 独立完成了 Boss Rush 这个个人项目，用来熟悉引擎流程、像素美术与战斗编程。",
           "游戏以连续弹幕 Boss 战为核心，结合了各具特色的 Boss 机制、随机组合的弹幕模式，以及既能格挡又能投掷进攻的盾牌系统。",
@@ -467,7 +467,7 @@
         "paragraphs": [
           "Boss Rush is the first bullet-hell game I developed independently. I used Microsoft MakeCode Arcade to build its mechanics, pixel art, animation effects, and supporting systems. I completed the initial solo project in 3 days before our GAME 121 group project as hands-on preparation, and continued expanding it afterward with more bosses, attack combinations, interface features, and performance improvements.",
           "Successive boss battles form the core of the game. Each boss has a signature attack, while other attacks combine randomized main patterns and sub-patterns. The shield can block bullets or be thrown to damage enemies. Custom Boss mode lets players combine bosses and adjust their encounter settings.",
-          "You can play v1.0.17 below and explore the combat design, animations, original pixel art, and rendering optimizations.",
+          "You can play v1.0.19 below and explore the combat design, animations, original pixel art, and rendering optimizations.",
           "I. Boss Combat Design",
           "Randomized Patterns and Signature Attacks",
           "I developed a pool of main patterns and smaller sub-patterns that are randomly assigned when a boss spawns. Each boss has its own signature attack, allowing repeat encounters to vary while retaining a distinct combat identity.",
