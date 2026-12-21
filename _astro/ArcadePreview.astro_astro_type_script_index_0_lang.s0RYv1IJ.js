@@ -1,0 +1,1 @@
+import{p as r}from"./arcade-audio-entry.jD_oi4_D.js";document.addEventListener("click",t=>{if(!t.isTrusted||t.button||t.ctrlKey||t.metaKey||t.altKey||t.shiftKey)return;const i=t.target instanceof Element&&t.target.closest("a");!(i instanceof HTMLAnchorElement)||i.target==="_blank"||i.origin!==location.origin||i.pathname.endsWith("/play/boss-rush/")&&r()},!0);

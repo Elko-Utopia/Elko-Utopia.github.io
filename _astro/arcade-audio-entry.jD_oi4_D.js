@@ -1,0 +1,1 @@
+let t,e;function c(){if(!(!window.AudioContext||t))try{t=new AudioContext,e=setTimeout(()=>o()?.close().catch(()=>{}),2e4),t.resume().catch(()=>{})}catch{}}function o(){clearTimeout(e);const n=t;return t=void 0,n}export{c as p,o as t};
