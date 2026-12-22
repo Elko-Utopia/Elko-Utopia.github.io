@@ -467,7 +467,7 @@
         "paragraphs": [
           "Boss Rush is the first bullet-hell game I developed independently. I used Microsoft MakeCode Arcade to build its mechanics, pixel art, animation effects, and supporting systems. I completed the initial solo project in 3 days before our GAME 121 group project as hands-on preparation, and continued expanding it afterward with more bosses, attack combinations, interface features, and performance improvements.",
           "Successive boss battles form the core of the game. Each boss has a signature attack, while other attacks combine randomized main patterns and sub-patterns. The shield can block bullets or be thrown to damage enemies. Custom Boss mode lets players combine bosses and adjust their encounter settings.",
-          "You can play v1.0.168 below and explore the combat design, animations, original pixel art, and rendering optimizations.",
+          "You can play v1.0.179 below and explore the combat design, animations, original pixel art, and rendering optimizations.",
           "I. Boss Combat Design",
           "Randomized Patterns and Signature Attacks",
           "I developed a pool of main patterns and smaller sub-patterns that are randomly assigned when a boss spawns. Each boss has its own signature attack, allowing repeat encounters to vary while retaining a distinct combat identity.",
