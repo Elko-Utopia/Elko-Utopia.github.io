@@ -1,6 +1,9 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import { arcadeGames, arcadeLabels, type ArcadeGame } from './arcade-games';
+import Info from '@lucide/astro/icons/info';
+import X from '@lucide/astro/icons/x';
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
 import Volume2 from '@lucide/astro/icons/volume-2';
 import Volume1 from '@lucide/astro/icons/volume-1';
 import VolumeX from '@lucide/astro/icons/volume-x';
@@ -68,6 +71,34 @@ const labelsZh = arcadeLabels(true);
           <div class="arcade-screen" data-screen></div>
           <nav class="arcade-page-actions" aria-label="Page controls">
             <button type="button" data-back><span data-lang-only="en">Back</span><span data-lang-only="zh">返回</span></button>
+            <button type="button" class="makecode-info" aria-haspopup="dialog" aria-controls="makecode-about" title="MakeCode">
+              <Info size={18} aria-hidden="true" />
+              <span class="sr-only" data-lang-only="zh">关于 MakeCode</span>
+              <span class="sr-only" data-lang-only="en">About MakeCode</span>
+            </button>
+            <dialog id="makecode-about" aria-labelledby="makecode-title">
+              <header>
+                <h2 id="makecode-title">Microsoft MakeCode Arcade</h2>
+                <form method="dialog">
+                  <button type="submit" autofocus>
+                    <X size={17} aria-hidden="true" />
+                    <span class="sr-only" data-lang-only="zh">关闭</span>
+                    <span class="sr-only" data-lang-only="en">Close</span>
+                  </button>
+                </form>
+              </header>
+              <p data-lang-only="zh">《{title}》基于 Microsoft MakeCode Arcade 开发。</p>
+              <p data-lang-only="en">{title} was built with Microsoft MakeCode Arcade.</p>
+              <a href="https://www.makecode.com/" target="_blank" rel="noopener noreferrer">
+                <span data-lang-only="zh">MakeCode 官网</span><span data-lang-only="en">MakeCode website</span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+              <a href="https://forum.makecode.com/" target="_blank" rel="noopener noreferrer">
+                <span data-lang-only="zh">MakeCode 论坛</span><span data-lang-only="en">MakeCode forum</span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+              <small>Microsoft MakeCode © Microsoft Corporation</small>
+            </dialog>
             <div class="arcade-tools-panel" data-tools>
               <div class="arcade-tool-group arcade-run-tools" data-run-tools role="group" aria-label="Game session"></div>
               <div class="arcade-tool-group arcade-view-tools" data-view-tools role="group" aria-label="Display and controls">
@@ -229,6 +260,57 @@ const labelsZh = arcadeLabels(true);
     align-items: flex-start;
     gap: 6px;
   }
+  arcade-player .makecode-info, #makecode-about button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    padding: 0;
+    width: 36px;
+    min-height: 36px;
+    pointer-events: auto;
+  }
+  @media (pointer: coarse) and (max-width: 639px), (pointer: coarse) and (max-aspect-ratio: 134/100) {
+    arcade-player .makecode-info { width: 44px; min-height: 44px; }
+  }
+  #makecode-about {
+    box-sizing: border-box;
+    width: min(360px, 100% - 28px);
+    max-height: calc(100dvh - 28px);
+    padding: 18px 20px;
+    pointer-events: auto;
+    border: 1px solid var(--arcade-border);
+    border-radius: 16px;
+    color: var(--arcade-ink);
+    background: #1b1e24;
+    box-shadow: 0 18px 64px #0004;
+    font: 14px/1.55 var(--arcade-font);
+  }
+  html[data-theme='light'] #makecode-about { background: white; }
+  #makecode-about::backdrop { background: rgb(5 8 16 / 55%); }
+  #makecode-about header, #makecode-about a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  #makecode-about h2 { margin: 0; font-size: 17px; line-height: 1.3; }
+  #makecode-about p { margin: 8px 0 16px; }
+  #makecode-about a {
+    min-height: 44px;
+    border-top: 1px solid var(--arcade-border);
+    font-weight: 600;
+    color: inherit;
+    text-decoration: none;
+  }
+  #makecode-about a svg { color: var(--tool-accent, var(--arcade-accent)); }
+  #makecode-about a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  #makecode-about small {
+    display: block;
+    border-top: 1px solid var(--arcade-border);
+    padding-top: 14px;
+    opacity: .75;
+    font-size: 12px;
+  }
   .arcade-tools-panel {
     display: flex;
     align-items: center;
@@ -369,10 +451,10 @@ const labelsZh = arcadeLabels(true);
       right: var(--tool-panel-inset);
     }
     arcade-player[data-aligned-tools] .arcade-page-actions > [data-back] {
-      width: var(--tool-panel-width);
+      width: calc(var(--tool-panel-width) - 42px);
       min-height: 36px;
       text-align: start;
-      padding-inline: 11px;
+      padding-inline: 5px;
     }
     arcade-player[data-aligned-tools] .arcade-page-actions > [data-back]::before {
       content: '‹';

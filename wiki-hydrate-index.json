@@ -132,7 +132,7 @@
   {
     "title": "Boss Rush 2.0",
     "url": "/portfolio/personal/boss-rush-2/",
-    "heroImage": "/games/boss-rush/title-2.png",
+    "heroImage": "/assets/portfolio/personal/boss-rush-2.gif",
     "heroImagePosition": null,
     "heroImageWidth": null,
     "source": "portfolio/personal/boss-rush-2.mdx",
@@ -332,7 +332,7 @@
   {
     "title": "Boss Rush 2.0",
     "url": "/portfolio/personal/boss-rush-2/",
-    "heroImage": "/games/boss-rush/title-2.png",
+    "heroImage": "/assets/portfolio/personal/boss-rush-2.gif",
     "heroImagePosition": null,
     "heroImageWidth": null,
     "source": "zh/portfolio/personal/boss-rush-2.mdx",

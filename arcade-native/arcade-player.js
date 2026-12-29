@@ -298,6 +298,15 @@ class ArcadePlayer extends HTMLElement {
       if (nativeCtrl) nativeCtrl.focus();
       else frame?.focus();
     };
+    const about = this.querySelector('#makecode-about');
+    this.querySelector('.makecode-info').addEventListener('click', () => about.showModal(), { signal });
+    about.addEventListener('click', event => {
+      if (event.target !== about) return;
+      const bounds = about.getBoundingClientRect();
+      if (event.clientX < bounds.left || event.clientX > bounds.right ||
+          event.clientY < bounds.top || event.clientY > bounds.bottom) about.close();
+    }, { signal });
+    about.addEventListener('close', focusGame, { signal });
     const isNative = this.dataset.engine === 'native' && Boolean(this.dataset.native);
     const send = message => frame?.contentWindow?.postMessage(message, simulator.origin);
     const maybeRun = () => { if (simReady && factory && meta) run(); };

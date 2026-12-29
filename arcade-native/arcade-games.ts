@@ -1,7 +1,7 @@
 export const arcadeGames = {
   'boss-rush': {
     title: 'Boss Rush 2.0',
-    cover: '/games/boss-rush/title-2.png',
+    cover: '/assets/portfolio/personal/boss-rush-2.gif',
     version: 'v1.0.249',
     engine: 'native',
   },
