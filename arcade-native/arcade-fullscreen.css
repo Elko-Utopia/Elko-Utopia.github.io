@@ -1,0 +1,85 @@
+/* Shared by the native player and the same-origin simulator frame. */
+:is(html[data-game-fullscreen] body, arcade-player[data-game-fullscreen]) #wrap .game-player {
+  --bar: 12px;
+  --control-size: clamp(80px, min(32vw, 24vh), 200px);
+  --bottom-space: calc(var(--control-size) * var(--pad-scale, 1) + 16px + env(safe-area-inset-bottom));
+  --screen-width: min(100vw, calc((var(--vh-full) - var(--bar) - var(--bottom-space)) * 4 / 3));
+  grid-template: var(--bar) minmax(0, 1fr) var(--bottom-space) / 1fr 1fr;
+  grid-template-areas: "top top" "screen screen" "directions actions";
+}
+
+:is(html[data-game-fullscreen] body, arcade-player[data-game-fullscreen]) #wrap .game-embed {
+  grid-area: screen;
+  border: 0;
+}
+
+@media (max-aspect-ratio: 6/5) and (max-width: 520px) {
+  :is(html[data-game-fullscreen] body, arcade-player[data-game-fullscreen]) #wrap .game-player {
+    --bar: 12px;
+  }
+  :is(html[data-game-fullscreen] body, arcade-player[data-game-fullscreen]) #wrap .game-sys-button-group {
+    max-width: calc(100% - 216px);
+  }
+}
+
+@media (max-aspect-ratio: 6/5) and (max-width: 639px) {
+  :is(html[data-game-fullscreen] body, arcade-player[data-game-fullscreen]) #wrap:has(.arcade-debug-hud:not([hidden])) .game-player {
+    --bar: 12px;
+  }
+}
+
+@media (min-aspect-ratio: 6/5) {
+  :is(html[data-game-fullscreen] body, arcade-player[data-game-fullscreen]) #wrap .game-player {
+    --base-rail: clamp(102px, 12vw, 210px);
+    --rail: max(var(--base-rail), calc(var(--control-size) * var(--joy-scale, 1) + 8px));
+    --control-size: min(calc(var(--base-rail) - 12px), 34vh);
+    --screen-width: min(calc(100vw - 2 * var(--rail) - env(safe-area-inset-left) - env(safe-area-inset-right)), calc(var(--vh-full) * 4 / 3));
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    box-sizing: border-box;
+    grid-template: minmax(0, 1fr) / 1fr var(--screen-width) 1fr;
+    grid-template-areas: "directions screen actions";
+    column-gap: 0;
+  }
+  :is(html[data-game-fullscreen] body, arcade-player[data-game-fullscreen]) #wrap .game-player:not(.arcade-editing) .game-sys-button-group {
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: none;
+  }
+  :is(html[data-game-fullscreen] body, arcade-player[data-game-fullscreen]) #wrap .game-player :is(.game-joystick, .game-buttons) {
+    align-self: end;
+    margin-bottom: max(env(safe-area-inset-bottom), min(12vh, max(8px, calc(100vh - 166px - var(--control-size)))));
+  }
+}
+
+#wrap .arcade-size-panel:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(310px, 92%);
+  padding: 4px 12px;
+  color: #f1f5f9;
+  background: #181c24f5;
+  border: 1px solid #ffffff38;
+  border-radius: 10px;
+  font: 500 13px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+}
+#wrap .arcade-size-panel input {
+  min-width: 0;
+  flex: 1;
+  height: 36px;
+  margin: 0;
+  touch-action: none;
+  accent-color: #70a5ff;
+  cursor: pointer;
+}
+#wrap .arcade-size-panel output {
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,415 @@
+.arcade-native-wrap {
+  --vh-full: calc(100vh - var(--arcade-toolbar-space, 0px) - var(--arcade-footer-space, 0px));
+  --bar: 12px;
+  --gap: 8px;
+  --control-size: clamp(60px, min(32vw, 25vh), 240px);
+  --avail-h: max(80px, calc(var(--vh-full) - var(--bar) - var(--control-size) - 2 * var(--gap)));
+  --screen-width: min(100vw, calc(var(--avail-h) * 4 / 3));
+  --sim-button-fill: rgba(24, 27, 32, 0.86);
+  --sim-button-stroke: rgba(255, 255, 255, 0.24);
+  --sim-dpad-fill: rgba(24, 27, 32, 0.78);
+  --sim-text-color: #f1f5f9;
+  --sim-joystick-handle-stroke: rgba(255, 255, 255, 0.28);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@supports (height: 100dvh) {
+  .arcade-native-wrap {
+    --vh-full: calc(100dvh - var(--arcade-toolbar-space, 0px) - var(--arcade-footer-space, 0px));
+  }
+}
+
+.arcade-native-wrap .game-player {
+  display: grid;
+  grid-template: var(--bar) minmax(0, 1fr) calc(var(--control-size) + var(--gap) * 2) / minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "top top" "screen screen" "directions actions";
+  place-items: center;
+  row-gap: 0;
+  column-gap: 0;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+}
+
+.arcade-native-wrap .game-embed {
+  grid-area: screen;
+  display: block;
+  box-sizing: border-box;
+  width: var(--screen-width);
+  height: calc(var(--screen-width) * 3 / 4);
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #000000;
+}
+
+.arcade-native-wrap #game-screen {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  outline: none;
+  object-fit: fill;
+  image-rendering: pixelated;
+  background: #000000;
+}
+
+.arcade-native-wrap .game-sys-button-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  position: absolute;
+  z-index: 21;
+  flex-direction: row;
+  gap: 6px;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  max-width: none;
+}
+
+.arcade-native-wrap .game-sys-button {
+  box-sizing: border-box;
+  min-width: 36px;
+  min-height: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(26, 29, 34, 0.9);
+  color: #eef2f8;
+  cursor: pointer;
+  font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.arcade-native-wrap .game-sys-button:hover {
+  background: rgba(42, 47, 56, 0.96);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.arcade-native-wrap .game-reset-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+}
+
+.arcade-native-wrap .game-reset-icon {
+  display: block;
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+
+.arcade-native-wrap .game-sys-button.arcade-layout-edit {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.arcade-native-wrap .game-sys-button[hidden],
+.arcade-native-wrap .arcade-edit-bar[hidden],
+.arcade-native-wrap .arcade-debug-hud[hidden] {
+  display: none;
+}
+
+.arcade-native-wrap .arcade-layout-edit::before {
+  content: '';
+  display: block;
+  width: 0.85em;
+  height: 0.25em;
+  background: currentColor;
+  clip-path: polygon(0 50%, 22% 0, 100% 0, 100% 100%, 22% 100%);
+  transform: rotate(-45deg);
+}
+
+.arcade-native-wrap .arcade-editing {
+  --edit-accent: #4f8bff;
+  --sim-button-stroke: var(--edit-accent);
+}
+
+.arcade-native-wrap .arcade-editing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--edit-accent);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.arcade-native-wrap .arcade-editing :is(.game-pause-button, .game-reset-button, .arcade-layout-edit) {
+  display: none;
+}
+
+.arcade-native-wrap .arcade-edit-bar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.arcade-native-wrap .game-sys-button.arcade-edit-done {
+  background: #2563eb;
+  border-color: rgba(147, 197, 253, 0.5);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.arcade-native-wrap .game-sys-button.arcade-edit-done:hover {
+  background: #1d4ed8;
+}
+
+.arcade-native-wrap .arcade-edit-sep {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1px;
+  height: 20px;
+  margin-inline: 6px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.arcade-native-wrap .game-sys-button.arcade-edit-reset {
+  background: rgba(26, 29, 34, 0.65);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: rgba(238, 242, 248, 0.72);
+  font-size: 12.5px;
+}
+
+.arcade-native-wrap .game-sys-button.arcade-edit-reset:hover {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.arcade-native-wrap .game-sys-button.arcade-edit-reset[data-confirm='1'] {
+  background: rgba(220, 38, 38, 0.92);
+  border-color: rgba(254, 202, 202, 0.65);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.arcade-native-wrap .arcade-editing :is(.button-a, .button-b, .game-joystick) {
+  cursor: grab;
+}
+
+.arcade-native-wrap :is(.game-joystick, .game-buttons) {
+  display: block;
+  width: var(--control-size);
+  height: var(--control-size);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  touch-action: none;
+}
+
+.arcade-native-wrap .game-joystick {
+  grid-area: directions;
+  border-radius: 50%;
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 99%, transparent);
+  mask-image: radial-gradient(circle closest-side, #000 99%, transparent);
+  z-index: 2;
+  cursor: pointer;
+}
+
+.arcade-native-wrap .game-buttons {
+  grid-area: actions;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.arcade-native-wrap .game-button-svg,
+.arcade-native-wrap .game-joystick-svg {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.arcade-native-wrap .game-button-svg {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.arcade-native-wrap .game-button-svg circle {
+  pointer-events: auto;
+  cursor: pointer;
+  fill: rgba(24, 27, 32, 0.86);
+  stroke: rgba(255, 255, 255, 0.24);
+  stroke-width: 2px;
+  transition: fill 120ms ease, stroke 120ms ease;
+}
+
+.arcade-native-wrap .game-button-svg circle:is(.pressed, :active) {
+  fill: rgba(110, 136, 255, 0.28);
+  stroke: #6e88ff;
+}
+
+.arcade-native-wrap .game-button-svg text {
+  pointer-events: none;
+  fill: #f1f5f9;
+  font-family: 'JetBrains Mono', 'Inter', sans-serif;
+  font-weight: 600;
+}
+
+.arcade-native-wrap .game-joystick-svg > circle:first-of-type {
+  fill: rgba(24, 27, 32, 0.78);
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 2px;
+}
+
+.arcade-native-wrap .game-joystick-svg :is(circle:not(:first-of-type), path, rect) {
+  fill: rgba(42, 47, 56, 0.92);
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 1.75px;
+}
+
+.arcade-native-wrap .game-joystick-svg .dpad-up.active,
+.arcade-native-wrap .game-joystick-svg .dpad-down.active,
+.arcade-native-wrap .game-joystick-svg .dpad-left.active,
+.arcade-native-wrap .game-joystick-svg .dpad-right.active {
+  fill: rgba(110, 136, 255, 0.45);
+  stroke: #6e88ff;
+}
+
+.arcade-native-wrap .arcade-editing .game-button-svg circle,
+.arcade-native-wrap .arcade-editing .game-joystick-svg circle {
+  stroke: #4f8bff;
+}
+
+@media (max-width: 639px) {
+  .arcade-native-wrap:has(.arcade-editing),
+  .arcade-native-wrap:has(.arcade-debug-hud:not([hidden])) {
+    --bar: 46px;
+  }
+  .arcade-native-wrap .game-sys-button-group {
+    max-width: calc(100% - 176px);
+  }
+}
+
+@media (max-width: 520px) {
+  .arcade-native-wrap {
+    --bar: 46px;
+  }
+}
+
+@media (min-aspect-ratio: 135/100) and (min-width: 640px) {
+  .arcade-native-wrap {
+    --bar: 0px;
+    --control-size: clamp(64px, min(16vw, 32vh), 240px);
+    --rail: calc(max(112px, var(--control-size)) + 16px);
+    --screen-width: min(calc(100vw - 2 * var(--rail) - 16px), calc(var(--vh-full) * 4 / 3));
+  }
+  .arcade-native-wrap .game-player {
+    grid-template: var(--bar) minmax(0, 1fr) / var(--rail) minmax(0, 1fr) var(--rail);
+    grid-template-areas: "top top top" "directions screen actions";
+    column-gap: 8px;
+  }
+}
+
+.arcade-native-wrap .game-sys-button { position: relative; }
+.arcade-native-wrap .game-sys-button::after {
+  content: "";
+  position: absolute;
+  inset: -5px -4px;
+}
+
+.arcade-native-wrap .arcade-debug-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #83e0c84d;
+  border-radius: 8px;
+  background: #081416de;
+  color: #adfce3;
+  font: 600 12px/1 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.arcade-native-wrap .arcade-debug-toggle[aria-pressed="true"] {
+  background: #175349;
+  border-color: #65cdb3;
+}
+.arcade-native-wrap .arcade-editing .arcade-debug-toggle,
+.arcade-native-wrap .arcade-editing .arcade-debug-hud {
+  display: none;
+}
+@media (max-width: 639px) {
+  .arcade-native-wrap .game-player:not(.arcade-editing) .game-sys-button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
+@media (min-aspect-ratio: 6/5) {
+  arcade-player[data-game-fullscreen] #wrap.arcade-native-wrap .game-player:not(.arcade-editing) .game-sys-button-group {
+    display: grid;
+    grid-template-columns: 36px 36px;
+    align-items: center;
+  }
+  .arcade-native-wrap :is(.game-pause-button, .arcade-debug-toggle) {
+    grid-column: 1 / -1;
+    padding-inline: 4px;
+  }
+  arcade-player[data-game-fullscreen] #wrap.arcade-native-wrap .game-player:not(.arcade-editing) .arcade-debug-hud:not([hidden]) {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    height: auto;
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  arcade-player[data-game-fullscreen] #wrap.arcade-native-wrap .game-player:not(.arcade-editing) .arcade-debug-sep {
+    display: none;
+  }
+}
+
+arcade-player .boss-saves {
+  box-sizing: border-box; width: min(410px, 92vw); max-height: 90dvh;
+  padding: 22px; border-radius: 16px; border: 1px solid var(--arcade-border);
+  color: var(--arcade-ink); background: #1b1e25;
+  box-shadow: 0 18px 80px #0006; font: 14px/1.55 var(--arcade-font);
+  text-align: left; overflow: auto;
+}
+html[data-theme="light"] arcade-player .boss-saves { background: #fff; }
+arcade-player .boss-saves::backdrop { background: #080b12ab; }
+.boss-saves header, .boss-saves .save-actions { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.boss-saves h2 { margin: 0; font: 650 19px/1.3 var(--arcade-font); }
+.boss-saves p { margin: 14px 0; }
+.boss-saves [data-summary] { font-weight: 600; padding: 12px; background: #829dc31a; border-radius: 8px; }
+.boss-saves [data-close] { padding: 0; width: 36px; font-size: 21px; }
+.boss-saves .save-actions button { flex: 1; min-height: 42px; }
+.boss-saves button:disabled { opacity: .45; cursor: default; }
+.boss-saves [data-message] { white-space: pre-line; }
+.boss-saves [data-message]:empty, .boss-saves [hidden] { display: none; }
+arcade-player .boss-saves [data-apply]:not([hidden]) { width: 100%; background: #b72f38; color: white; }
+@media(max-width: 440px) {
+  arcade-player[data-game="boss-rush"] .arcade-page-actions > button { padding-inline: 7px; font-size: 12px; }
+}

@@ -1,0 +1,35 @@
+---
+import WikiCard from '../components/WikiCard.astro';
+import { arcadeGames, type ArcadeGame } from './arcade-games';
+import { withBaseUrl } from '../utils/url';
+
+interface Props { game: ArcadeGame; eager?: boolean }
+const { game, eager = false } = Astro.props;
+const { title, cover, version } = arcadeGames[game];
+const detail = game === 'boss-rush' || game === 'boss-rush-1' ? '' : version;
+const href = withBaseUrl('/play/' + game + '/');
+---
+
+<WikiCard
+  target=""
+  class="game-preview-card"
+  title={`Play ${title}`}
+  titleZh={`开始游玩 ${title}`}
+  description={detail}
+  label={detail ? `Play ${title}, ${detail}` : `Play ${title}`}
+  labelZh={detail ? `开始游玩 ${title}，${detail}` : `开始游玩 ${title}`}
+  heroImage={withBaseUrl(cover)}
+  href={href}
+  preserveImage
+  eager={eager}
+/>
+
+<script>
+  import { primeArcadeAudio } from './arcade-audio-entry.js';
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const link = event.target instanceof Element && event.target.closest('a');
+    if (!(link instanceof HTMLAnchorElement) || link.target === '_blank' || link.origin !== location.origin) return;
+    if (/\/play\/boss-rush(?:-1)?\/$/.test(link.pathname)) primeArcadeAudio();
+  }, true);
+</script>
