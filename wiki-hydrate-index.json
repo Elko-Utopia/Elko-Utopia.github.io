@@ -130,7 +130,17 @@
     "pubDate": "2026-11-10T00:00:00.000Z"
   },
   {
-    "title": "Boss Rush",
+    "title": "Boss Rush 2.0",
+    "url": "/portfolio/personal/boss-rush-2/",
+    "heroImage": "/games/boss-rush/title-2.png",
+    "heroImagePosition": null,
+    "heroImageWidth": null,
+    "source": "portfolio/personal/boss-rush-2.mdx",
+    "lang": "en",
+    "pubDate": "2026-12-28T00:00:00.000Z"
+  },
+  {
+    "title": "Boss Rush 1.0",
     "url": "/portfolio/personal/boss-rush/",
     "heroImage": "/assets/portfolio/scad/game121/boss-rush-06-title-screen-cover.webp",
     "heroImagePosition": null,
@@ -320,7 +330,17 @@
     "pubDate": "2026-11-10T00:00:00.000Z"
   },
   {
-    "title": "Boss Rush",
+    "title": "Boss Rush 2.0",
+    "url": "/portfolio/personal/boss-rush-2/",
+    "heroImage": "/games/boss-rush/title-2.png",
+    "heroImagePosition": null,
+    "heroImageWidth": null,
+    "source": "zh/portfolio/personal/boss-rush-2.mdx",
+    "lang": "zh",
+    "pubDate": "2026-12-28T00:00:00.000Z"
+  },
+  {
+    "title": "Boss Rush 1.0",
     "url": "/portfolio/personal/boss-rush/",
     "heroImage": "/assets/portfolio/scad/game121/boss-rush-06-title-screen-cover.webp",
     "heroImagePosition": null,
