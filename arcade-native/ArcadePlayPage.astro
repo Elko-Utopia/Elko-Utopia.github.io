@@ -133,12 +133,10 @@ const labelsZh = arcadeLabels(true);
               </div>
             </div>
           </nav>
-          {game === 'boss-rush' && (
-            <div class="arcade-bottom-actions">
-              <div data-recording-controls></div>
-              <div data-save-controls></div>
-            </div>
-          )}
+          <div class="arcade-bottom-actions">
+            <div data-recording-controls></div>
+            <div data-save-controls></div>
+          </div>
           <button type="button" data-start hidden><span data-lang-only="en">{labelsEn.start}</span><span data-lang-only="zh">{labelsZh.start}</span></button>
           <p data-status role="status" hidden></p>
         </div>
@@ -238,9 +236,6 @@ const labelsZh = arcadeLabels(true);
   }
   arcade-player {
     --arcade-toolbar-space: calc(48px + env(safe-area-inset-top));
-    --arcade-footer-space: 0px;
-  }
-  arcade-player[data-game='boss-rush'] {
     --arcade-footer-space: calc(48px + env(safe-area-inset-bottom));
   }
   arcade-player .arcade-screen {
@@ -357,8 +352,10 @@ const labelsZh = arcadeLabels(true);
   .arcade-bottom-actions [data-recording='active'] { color: #f87171; }
   .arcade-tool-group > button:disabled { opacity: .45; cursor: default; }
   @media (pointer: coarse) {
-    arcade-player { --arcade-toolbar-space: calc(58px + env(safe-area-inset-top)); }
-    arcade-player[data-game='boss-rush'] { --arcade-footer-space: calc(56px + env(safe-area-inset-bottom)); }
+    arcade-player {
+      --arcade-toolbar-space: calc(58px + env(safe-area-inset-top));
+      --arcade-footer-space: calc(56px + env(safe-area-inset-bottom));
+    }
     arcade-player .arcade-page-actions > [data-back],
     .arcade-tool-group > button,
     .arcade-tools-panel .arcade-audio,
@@ -366,7 +363,7 @@ const labelsZh = arcadeLabels(true);
   }
 
   @media (min-width: 640px) and (min-aspect-ratio: 135/100) {
-    arcade-player, arcade-player[data-game='boss-rush'] {
+    arcade-player {
       --arcade-toolbar-space: 0px;
       --arcade-footer-space: 0px;
     }
@@ -506,6 +503,10 @@ const labelsZh = arcadeLabels(true);
   }
 
   .arcade-bottom-actions { align-items: center; }
+  .arcade-bottom-actions [data-save-controls]:empty { display: none; }
+  @media (max-width: 440px) {
+    arcade-player .arcade-page-actions > [data-back] { padding-inline: 7px; font-size: 12px; }
+  }
   .arcade-stats {
     display: flex;
     align-items: center;

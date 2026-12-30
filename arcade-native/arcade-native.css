@@ -2,7 +2,7 @@
   --vh-full: calc(100vh - var(--arcade-toolbar-space, 0px) - var(--arcade-footer-space, 0px));
   --bar: 12px;
   --gap: 8px;
-  --control-size: clamp(60px, min(32vw, 25vh), 240px);
+  --control-size: clamp(60px, min(32vw, var(--vh-full) * 0.25), 240px);
   --avail-h: max(80px, calc(var(--vh-full) - var(--bar) - var(--control-size) - 2 * var(--gap)));
   --screen-width: min(100vw, calc(var(--avail-h) * 4 / 3));
   --sim-button-fill: rgba(24, 27, 32, 0.86);
@@ -313,18 +313,17 @@
   }
 }
 
-@media (min-aspect-ratio: 135/100) and (min-width: 640px) {
-  .arcade-native-wrap {
-    --bar: 0px;
-    --control-size: clamp(64px, min(16vw, 32vh), 240px);
-    --rail: calc(max(112px, var(--control-size)) + 16px);
-    --screen-width: min(calc(100vw - 2 * var(--rail) - 16px), calc(var(--vh-full) * 4 / 3));
-  }
-  .arcade-native-wrap .game-player {
-    grid-template: var(--bar) minmax(0, 1fr) / var(--rail) minmax(0, 1fr) var(--rail);
-    grid-template-areas: "top top top" "directions screen actions";
-    column-gap: 8px;
-  }
+/* Use the host's breakpoint even when the iframe is shorter than the page. */
+.arcade-native-wrap[data-side-rails] {
+  --bar: 0px;
+  --control-size: clamp(64px, min(16vw, 32vh), 240px);
+  --rail: calc(max(112px, var(--control-size)) + 16px);
+  --screen-width: min(calc(100vw - 2 * var(--rail) - 16px), calc(var(--vh-full) * 4 / 3));
+}
+:where(.arcade-native-wrap)[data-side-rails] .game-player {
+  grid-template: var(--bar) minmax(0, 1fr) / var(--rail) minmax(0, 1fr) var(--rail);
+  grid-template-areas: "top top top" "directions screen actions";
+  column-gap: 8px;
 }
 
 .arcade-native-wrap .game-sys-button { position: relative; }
@@ -410,6 +409,3 @@ arcade-player .boss-saves::backdrop { background: #080b12ab; }
 .boss-saves [data-message] { white-space: pre-line; }
 .boss-saves [data-message]:empty, .boss-saves [hidden] { display: none; }
 arcade-player .boss-saves [data-apply]:not([hidden]) { width: 100%; background: #b72f38; color: white; }
-@media(max-width: 440px) {
-  arcade-player[data-game="boss-rush"] .arcade-page-actions > button { padding-inline: 7px; font-size: 12px; }
-}

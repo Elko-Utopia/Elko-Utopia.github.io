@@ -1,4 +1,6 @@
+import { bindArcadeControls, simulatorControls } from './arcade-controls.js';
 import fullscreenStyle from './arcade-fullscreen.css?raw';
+import playerStyle from './arcade-native.css?raw';
 import frameStyle from './makecode-frame.css?raw';
 import { arcadeLabels } from './arcade-games';
 import { installArcadeLayout } from './arcade-layout.js';
@@ -8,8 +10,7 @@ import { mountNativeArcadePlayer } from './arcade-native-player.js';
 // continues to bind its own input, menu and reset controls.
 function setupFrame(css, controls, hostOrigin, savedLayout, initialAudio, installLayout) {
   const root = document.documentElement;
-  root.dataset.portfolioArcade = '';
-  root.dataset.arcadeControls = '';
+  document.getElementById('wrap').classList.add('arcade-native-wrap');
   document.querySelector('.game-player')?.classList.remove('no-padding');
   if (!document.getElementById('portfolio-arcade-style')) {
     const styles = document.createElement('style');
@@ -134,7 +135,12 @@ function setupFrame(css, controls, hostOrigin, savedLayout, initialAudio, instal
     });
     globalThis.addEventListener('pointerdown', resumeContexts, { capture: true, passive: true });
     globalThis.addEventListener('keydown', resumeContexts, { capture: true, passive: true });
-    globalThis.__portfolioAudioBridge = { applyAudio, setPaused, suspendContexts, stopAllAudio, state };
+    globalThis.__portfolioAudioBridge = { applyAudio, setPaused, suspendContexts, stopAllAudio, state,
+      recordingGain() {
+        const ctx = globalThis.pxsim?.AudioContextManager?.context?.() || contexts.values().next().value;
+        return ctx ? getMasterGain(ctx) : null;
+      },
+    };
   }
   globalThis.__portfolioAudioBridge.stopAllAudio();
   globalThis.__portfolioAudioBridge.setPaused(false);
@@ -197,37 +203,11 @@ class ArcadePlayer extends HTMLElement {
     const audioToggle = this.querySelector('[data-audio-toggle]');
     const volumeSlider = this.querySelector('[data-volume]');
     const volumeValue = this.querySelector('[data-volume-value]');
-    const frameButtons = new Map();
-    const clearFrameButtons = () => {
-      for (const button of frameButtons.values()) button.remove();
-      frameButtons.clear();
-    };
-    const syncFrameButtons = () => {
-      for (const [selector, label] of [
-        ['.game-pause-button', text.pause],
-        ['.game-reset-button', text.reset],
-        ['.arcade-layout-edit', document.documentElement.lang.startsWith('zh') ? '布局' : 'Layout'],
-      ]) {
-        const target = frame?.contentDocument?.querySelector(selector);
-        if (!target) continue;
-        target.hidden = true;
-        target.style.display = 'none';
-        let control = frameButtons.get(selector);
-        if (!control) {
-          control = document.createElement('button');
-          control.type = 'button';
-          frameButtons.set(selector, control);
-          tools.querySelector(selector === '.arcade-layout-edit' ? '[data-view-tools]' : '[data-run-tools]').append(control);
-          control.addEventListener('click', () => {
-            frame?.contentDocument?.querySelector(selector)?.click();
-            syncFrameButtons();
-          }, { signal });
-        }
-        const paused = selector === '.game-pause-button' && target.getAttribute('aria-pressed') === 'true';
-        control.textContent = paused ? text.resume : label;
-        if (selector === '.arcade-layout-edit') control.title = text.editLayout;
-        if (selector === '.game-pause-button') control.setAttribute('aria-pressed', String(paused));
-      }
+    let disposeControls, boundCanvas;
+    const mountControls = controller => {
+      disposeControls?.();
+      disposeControls = bindArcadeControls(this, controller, text, message);
+      boundCanvas = controller.canvas;
     };
     tools.addEventListener('click', event => {
       if (!event.target.closest('button') || event.target.closest('[data-audio]')) return;
@@ -386,7 +366,7 @@ class ArcadePlayer extends HTMLElement {
 
     function run() {
       const initialAudio = { volume: audio.volume, muted: audio.muted || audio.volume <= 0 };
-      const setup = [frameStyle + fullscreenStyle, text, location.origin, layout, initialAudio].map(value => JSON.stringify(value)).join(',');
+      const setup = [playerStyle + frameStyle + fullscreenStyle, text, location.origin, layout, initialAudio].map(value => JSON.stringify(value)).join(',');
       send({
         type: 'run',
         mute: initialAudio.muted,
@@ -405,11 +385,7 @@ class ArcadePlayer extends HTMLElement {
     function fail() {
       clearTimeout(timer);
       load?.abort();
-      nativeCtrl?.dispose();
-      nativeCtrl = null;
-      frame?.remove();
-      frame = undefined;
-      clearFrameButtons();
+      releasePlayer();
       button.textContent = text.retry;
       button.hidden = false;
       message(text.error);
@@ -446,6 +422,7 @@ class ArcadePlayer extends HTMLElement {
               syncAudioToFrame();
             },
           });
+          if (nativeCtrl) mountControls(nativeCtrl);
           clearTimeout(timer);
           return;
         }
@@ -487,7 +464,9 @@ class ArcadePlayer extends HTMLElement {
         message('');
         updateFullscreen();
         frame.style.opacity = '1';
-        syncFrameButtons();
+        if (boundCanvas !== frame.contentDocument.querySelector('#game-screen')) {
+          mountControls(simulatorControls(frame));
+        }
         syncAudioToFrame();
         frame.focus();
       } else if (data?.type === 'simulator' && data.command === 'restart') {
@@ -504,13 +483,19 @@ class ArcadePlayer extends HTMLElement {
       }
     }, { signal });
 
-    signal.addEventListener('abort', () => {
-      clearTimeout(timer);
-      load?.abort();
+    function releasePlayer() {
+      disposeControls?.();
+      disposeControls = null;
+      boundCanvas = null;
       nativeCtrl?.dispose();
       nativeCtrl = null;
       frame?.remove();
-      clearFrameButtons();
+      frame = undefined;
+    }
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      load?.abort();
+      releasePlayer();
     }, { once: true });
     void loadGame();
   }

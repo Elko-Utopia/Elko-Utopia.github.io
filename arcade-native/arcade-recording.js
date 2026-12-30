@@ -82,8 +82,8 @@ function recordingOptions(actions, canvas, zh) {
   };
 }
 
-export function bindArcadeRecording(canvas, runtime, onStatus) {
-  const actions = canvas.closest('arcade-player')?.querySelector('[data-recording-controls]');
+export function bindArcadeRecording(host, canvas, runtime, onStatus) {
+  const actions = host.querySelector('[data-recording-controls]');
   if (!actions) return null;
   const zh = document.documentElement.lang.startsWith('zh');
   const label = zh ? '录制' : 'Record';
@@ -93,7 +93,7 @@ export function bindArcadeRecording(canvas, runtime, onStatus) {
   button.dataset.recording = 'idle';
   button.textContent = label;
   actions.append(button);
-  const options = recordingOptions(actions, canvas, zh);
+  const options = recordingOptions(actions, runtime.screen, zh);
   let recording;
 
   function reset(session) {
@@ -112,7 +112,7 @@ export function bindArcadeRecording(canvas, runtime, onStatus) {
 
   function fail(session, error) {
     if (session !== recording) return;
-    console.error('[Boss Rush MP4]', error);
+    console.error('[Arcade MP4]', error);
     reset(session);
     onStatus(zh ? 'MP4 编码失败，请重试。' : 'MP4 encoding failed. Try again.');
   }
@@ -121,7 +121,7 @@ export function bindArcadeRecording(canvas, runtime, onStatus) {
     const url = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'boss-rush-' + new Date().toISOString().replace(/[:.]/g, '-') + '.mp4';
+    link.download = host.dataset.game + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.mp4';
     document.body.append(link);
     link.click();
     link.remove();

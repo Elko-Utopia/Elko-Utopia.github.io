@@ -569,42 +569,7 @@ export class NativeAudio {
   async prepareRecording(moduleUrl: string) {
     const ctx = this.ensureContext();
     const master = this.masterGain;
-    if (!ctx || !master) return null;
-    if (ctx.audioWorklet) await ctx.audioWorklet.addModule(moduleUrl);
-    return {
-      sampleRate: ctx.sampleRate,
-      connect(send: (samples: Float32Array) => void) {
-        // Non-secure local previews may have Web Audio without worklets.
-        if (!ctx.audioWorklet) {
-          const node = ctx.createScriptProcessor(2048, 1, 1);
-          node.onaudioprocess = event => send(event.inputBuffer.getChannelData(0).slice());
-          master.connect(node);
-          node.connect(ctx.destination);
-          return () => {
-            node.onaudioprocess = null;
-            master.disconnect(node);
-            node.disconnect();
-          };
-        }
-        const node = new AudioWorkletNode(ctx, 'boss-rush-pcm', {
-          channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1],
-        });
-        let flushed: (() => void) | undefined;
-        node.port.onmessage = ({data}) => data ? send(data) : flushed?.();
-        master.connect(node);
-        node.connect(ctx.destination);
-        return async () => {
-          master.disconnect(node);
-          await new Promise<void>(resolve => {
-            flushed = resolve;
-            node.port.postMessage('flush');
-            setTimeout(resolve, 150);
-          });
-          node.port.close();
-          node.disconnect();
-        };
-      },
-    };
+    return prepareMixerRecording(ctx, master, moduleUrl);
   }
 
   resumeOnGesture(): void {
@@ -973,4 +938,44 @@ export class NativeAudio {
       return new Promise(resolve => setTimeout(resolve, maxTick * msPerTick));
     }
   }
+}
+
+
+export async function prepareMixerRecording(ctx: AudioContext | null, master: GainNode | null, moduleUrl: string) {
+  if (!ctx || !master) return null;
+  if (ctx.audioWorklet) await ctx.audioWorklet.addModule(moduleUrl);
+  return {
+    sampleRate: ctx.sampleRate,
+    connect(send: (samples: Float32Array) => void) {
+      // Non-secure local previews may have Web Audio without worklets.
+      if (!ctx.audioWorklet) {
+        const node = ctx.createScriptProcessor(2048, 1, 1);
+        node.onaudioprocess = event => send(event.inputBuffer.getChannelData(0).slice());
+        master.connect(node);
+        node.connect(ctx.destination);
+        return () => {
+          node.onaudioprocess = null;
+          master.disconnect(node);
+          node.disconnect();
+        };
+      }
+      const node = new AudioWorkletNode(ctx, 'boss-rush-pcm', {
+        channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1],
+      });
+      let flushed: (() => void) | undefined;
+      node.port.onmessage = ({data}) => data ? send(data) : flushed?.();
+      master.connect(node);
+      node.connect(ctx.destination);
+      return async () => {
+        master.disconnect(node);
+        await new Promise<void>(resolve => {
+          flushed = resolve;
+          node.port.postMessage('flush');
+          setTimeout(resolve, 150);
+        });
+        node.port.close();
+        node.disconnect();
+      };
+    },
+  };
 }

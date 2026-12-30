@@ -1,6 +1,5 @@
 import { takeArcadeAudio } from './arcade-audio-entry.js';
 import { bindBossSaves } from './boss-rush-saves';
-import { bindArcadeRecording } from './arcade-recording';
 import fullscreenStyle from './arcade-fullscreen.css?raw';
 import nativeStyle from './arcade-native.css?raw';
 import { NativeArcadeRuntime } from './runtime';
@@ -58,13 +57,6 @@ export async function mountNativeArcadePlayer({
         <canvas id="game-screen" width="160" height="120" tabindex="0" role="application" aria-label=""></canvas>
       </div>
       <div class="game-sys-button-group">
-        <button type="button" class="game-sys-button game-pause-button no-select"></button>
-        <button type="button" class="game-sys-button game-reset-button no-select">
-          <svg class="game-reset-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-            <polyline points="21 3 21 9 15 9" />
-          </svg>
-        </button>
       </div>
       <div id="game-buttons-container" class="game-buttons">
         <svg xmlns="http://www.w3.org/2000/svg" class="game-button-svg" viewBox="0 0 40 40" width="200px" height="200px">
@@ -91,12 +83,6 @@ export async function mountNativeArcadePlayer({
   const canvas = wrap.querySelector('#game-screen');
   canvas.setAttribute('aria-label', title || 'Game');
   const group = wrap.querySelector('.game-sys-button-group');
-  const tools = screen.closest('arcade-player').querySelector('[data-tools]');
-  const pauseBtn = wrap.querySelector('.game-pause-button');
-  const resetBtn = wrap.querySelector('.game-reset-button');
-  resetBtn.title = text.reset;
-  resetBtn.setAttribute('aria-label', text.reset);
-
   const btnA = wrap.querySelector('.button-a');
   const btnB = wrap.querySelector('.button-b');
   const joy = wrap.querySelector('.game-joystick');
@@ -117,24 +103,6 @@ export async function mountNativeArcadePlayer({
 
   // Expose runtime handle on screen container for diagnostics/benchmarking
   screen.__nativeRuntime = runtime;
-
-  const updatePauseUi = paused => {
-    pauseBtn.textContent = paused ? text.resume : text.pause;
-    pauseBtn.setAttribute('aria-pressed', String(paused));
-  };
-  updatePauseUi(false);
-
-  pauseBtn.addEventListener('click', () => {
-    runtime.setPaused(!runtime.isPaused());
-    updatePauseUi(runtime.isPaused());
-  }, { signal });
-
-  resetBtn.addEventListener('click', () => {
-    runtime.audio.resumeOnGesture();
-    updatePauseUi(false);
-    runtime.reset();
-    canvas.focus();
-  }, { signal });
 
   // Track physical keys separately when multiple bindings share a direction.
   const heldCodes = new Set();
@@ -239,37 +207,7 @@ export async function mountNativeArcadePlayer({
   });
 
   const editBtn = group.querySelector('.arcade-layout-edit');
-  editBtn.textContent = document.documentElement.lang.startsWith('zh') ? '布局' : 'Layout';
-  editBtn.title = text.editLayout;
-  resetBtn.textContent = text.reset;
-  const toolButtons = [pauseBtn, resetBtn, editBtn];
-  tools.querySelector('[data-run-tools]').append(pauseBtn, resetBtn);
-  const viewTools = tools.querySelector('[data-view-tools]');
-  viewTools.prepend(editBtn);
-
-  let debugTimer;
-  if (gameId === 'boss-rush') {
-    const stats = document.createElement('div');
-    stats.className = 'arcade-stats';
-    stats.innerHTML = `<span><b>–</b> FPS</span><span>${text.bullets} <b>–</b></span>`;
-    const [rate, count] = stats.querySelectorAll('b');
-    const wide = matchMedia('(min-width: 640px) and (min-aspect-ratio: 135/100)');
-    const footer = screen.closest('arcade-player').querySelector('.arcade-bottom-actions');
-    const place = () => wide.matches ? viewTools.append(stats) : footer.insertBefore(stats, footer.lastElementChild);
-    place();
-    wide.addEventListener('change', place, { signal });
-    toolButtons.push(stats);
-    let lastTime = performance.now(), lastFrames = runtime.renderedFrames;
-    debugTimer = setInterval(() => {
-      const now = performance.now();
-      const frames = runtime.renderedFrames;
-      rate.textContent = runtime.isPaused() ? '0' : Math.round((frames - lastFrames) * 1000 / Math.max(1, now - lastTime));
-      count.textContent = runtime.getBulletCount() ?? '–';
-      lastTime = now;
-      lastFrames = frames;
-    }, 500);
-    signal.addEventListener('abort', () => clearInterval(debugTimer), { once: true });
-  }
+  editBtn.style.display = 'none';
 
   // Load compiled native module and boot
   const unlock = () => runtime.audio.resumeOnGesture();
@@ -287,42 +225,24 @@ export async function mountNativeArcadePlayer({
   runtime.start(mod.mountGame);
   const removeSaves = gameId === 'boss-rush' ? bindBossSaves(screen, runtime, signal, () => {
     heldCodes.clear();
-    updatePauseUi(false);
   }) : null;
-  const removeRecording = gameId === 'boss-rush'
-    ? bindArcadeRecording(canvas, runtime, onStatus) : null;
   onStatus('');
   onReady?.();
   canvas.focus();
 
-  const host = screen.closest('arcade-player');
-  const alignTools = () => {
-    const game = canvas.getBoundingClientRect();
-    const frame = host.getBoundingClientRect();
-    if (!game.width || !frame.width) return;
-    host.style.setProperty('--game-gutter', Math.max(0, Math.min(game.left - frame.left, frame.right - game.right)) + 'px');
-    host.style.setProperty('--game-top', Math.max(0, game.top - frame.top) + 'px');
-    host.style.setProperty('--game-bottom-gap', Math.max(0, frame.bottom - game.bottom) + 'px');
-  };
-  const boundsObserver = new ResizeObserver(alignTools);
-  boundsObserver.observe(canvas);
-  boundsObserver.observe(screen);
-  host.dataset.alignedTools = '';
-  alignTools();
-
   return {
+    canvas, runtime, editBtn,
+    isPaused: () => runtime.isPaused(),
+    togglePause: () => runtime.setPaused(!runtime.isPaused()),
+    reset: () => {
+      heldCodes.clear();
+      runtime.audio.resumeOnGesture();
+      runtime.reset();
+    },
     syncAudio: (vol, muted) => runtime.audio.setHostAudio(vol, muted),
     focus: () => canvas.focus(),
     dispose: () => {
-      boundsObserver.disconnect();
-      delete host.dataset.alignedTools;
-      host.style.removeProperty('--game-gutter');
-      host.style.removeProperty('--game-top');
-      host.style.removeProperty('--game-bottom-gap');
-      toolButtons.forEach(button => button.remove());
-      removeRecording?.();
       removeSaves?.();
-      clearInterval(debugTimer);
       runtime.dispose();
       screen.__nativeRuntime = null;
       wrap.remove();

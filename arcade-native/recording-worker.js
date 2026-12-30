@@ -40,7 +40,9 @@ function appendFrame(indices, endFrame) {
   const size = indices.length;
   while (frames < endFrame) {
     const start = used * size;
-    for (let i = 0; i < size; ++i) pixels[start + i] = PALETTE_U32[indices[i] & 15];
+    // The simulator already supplies palette-resolved RGBA pixels.
+    if (indices instanceof Uint32Array) pixels.set(indices, start);
+    else for (let i = 0; i < size; ++i) pixels[start + i] = PALETTE_U32[indices[i] & 15];
     used++;
     frames++;
     if (used === settings.fps * 2) encodeBatch();
