@@ -2,6 +2,7 @@
 import createFFmpegCore from '@ffmpeg/core';
 import wasmPath from '@ffmpeg/core/wasm?url';
 import {PALETTE_U32} from './image';
+import {assertExactFrame,representativeFrame} from './recording-pixel-check.js';
 import {readRawBatch} from './recording-raw.js';
 import {newWebmMux,webmVideoArgs,webmAudioArgs} from './recording-webm.js';
 let started=false;
@@ -15,13 +16,14 @@ self.onmessage=async({data:meta})=>{
     handle=await (await dir.getFileHandle(filename,{create:true})).createSyncAccessHandle();if(handle.getSize())throw Error('Output already exists');
     const wasmURL=new URL(wasmPath,self.location.href).href;core=await createFFmpegCore({mainScriptUrlOrBlob:'#'+btoa(JSON.stringify({wasmURL}))});core.setLogger(({message})=>{lastError=message;});
     const mux=newWebmMux(meta,bytes=>{for(let p=0;p<bytes.length;){const n=handle.write(bytes.subarray(p),{at:position});if(!n)throw Error('Incomplete WebM disk write');p+=n;position+=n;}});
-    let frames=0;postMessage({type:'progress',frames});
+    let frames=0,verified=false;postMessage({type:'progress',frames});
     while(frames<meta.rawFrames){
       const {pixels,pcm,count}=await readRawBatch(meta.id,meta,frames);
       if(frames+count>meta.rawFrames)throw Error('WebM source length changed');
       let rgba=pixels;if(!(pixels instanceof Uint32Array)){rgba=new Uint32Array(pixels.length);for(let i=0;i<pixels.length;i++)rgba[i]=PALETTE_U32[pixels[i]&15];}
       try{
         core.FS.writeFile('batch.rgba',new Uint8Array(rgba.buffer,rgba.byteOffset,rgba.byteLength));run(webmVideoArgs(meta));
+        if(meta.pixelExact&&!verified){const frame=representativeFrame(rgba,meta.width,meta.height);try{run(['-threads','1','-i','batch.ivf','-map','0:v:0','-vf',`select=eq(n\\,${frame.index})`,'-vsync','0','-frames:v','1','-threads','1','-pix_fmt','rgb24','-f','rawvideo','verify.rgb']);assertExactFrame(core.FS.readFile('verify.rgb'),frame.pixels,meta.width,meta.height,meta.scale);verified=frame.varied;}finally{unlink('verify.rgb');}}
         if(meta.sampleRate){if(!(pcm instanceof Float32Array))throw Error('Missing source audio');core.FS.writeFile('batch.pcm',new Uint8Array(pcm.buffer,pcm.byteOffset,pcm.byteLength));run(webmAudioArgs(meta,count,frames));}
         frames=await mux.append(core.FS.readFile('batch.ivf'),meta.sampleRate?core.FS.readFile('batch.opus'):null,count);handle.flush();postMessage({type:'progress',frames});
       }finally{for(const f of ['batch.rgba','batch.pcm','batch.ivf','batch.opus'])unlink(f);}

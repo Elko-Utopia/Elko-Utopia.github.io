@@ -5,9 +5,11 @@ import wasmPath from '@ffmpeg/core/wasm?url';
 import { PALETTE_U32 } from './image';
 import { newMp4Timeline, stitchMp4, audioSampleCount } from './recording-mp4.js';
 import {readRawBatch} from './recording-raw.js';
-import {h264VideoArgs} from './recording-quality.js';
+import {assertExactFrame,representativeFrame} from './recording-pixel-check.js';
+import {mp4VideoArgs} from './recording-quality.js';
 import {newWebmMux,webmVideoArgs,webmAudioArgs} from './recording-webm.js';
 import { createRecordingStore, getRecording } from './recording-storage.js';
+let verifiedPixels=false;
 let core, store, settings, timeline, webmMux, webmParts, lastError = '', busy = false, closed = false;
 function run(...args) {
   lastError = '';
@@ -20,7 +22,7 @@ async function start(data) {
   settings = data;
   timeline = newMp4Timeline(data.fps, data.sampleRate);
   if (![1, 2, 3, 4].includes(data.scale) || data.width <= 0 || data.height <= 0 || data.width * data.height > 65536 || (data.width * data.scale) % 2 || (data.height * data.scale) % 2) throw new Error('Invalid recording dimensions');
-  const meta={id:data.id,game:data.game,created:data.created,fps:data.fps,scale:data.scale,width:data.width,height:data.height,sampleRate:data.sampleRate,codec:data.codec||'mp4',quality:data.quality,pixelExact:data.pixelExact===true,videoKbps:data.videoKbps,audioKbps:data.audioKbps,limitMiB:data.limitMiB,archiveRaw:data.archiveRaw};
+  const meta={id:data.id,game:data.game,created:data.created,fps:data.fps,scale:data.scale,width:data.width,height:data.height,sampleRate:data.sampleRate,codec:data.codec||'mp4',quality:data.quality,pixelExact:data.pixelExact===true,videoCodec:data.videoCodec,videoKbps:data.videoKbps,audioKbps:data.audioKbps,limitMiB:data.limitMiB,archiveRaw:data.archiveRaw};
   if(data.resume){
     const prior=await getRecording(data.id);if(!prior||prior.frames!==data.resumeFrames)throw Error('Recovery watermark changed');
     timeline.frames=prior.frames;
@@ -36,6 +38,11 @@ async function start(data) {
   core = await createFFmpegCore({ mainScriptUrlOrBlob: '#' + btoa(JSON.stringify({wasmURL})) });
   core.setLogger(({message}) => { lastError = message; });
   postMessage({type: 'ready'});
+}
+function verifyPixels(input,rgba){
+  if(!settings.pixelExact||verifiedPixels)return;
+  const frame=representativeFrame(rgba,settings.width,settings.height);
+  try{run('-threads','1','-i',input,'-map','0:v:0','-vf',`select=eq(n\\,${frame.index})`,'-vsync','0','-frames:v','1','-threads','1','-pix_fmt','rgb24','-f','rawvideo','verify.rgb');assertExactFrame(core.FS.readFile('verify.rgb'),frame.pixels,settings.width,settings.height,settings.scale);verifiedPixels=frame.varied;}finally{unlink('verify.rgb');}
 }
 async function encode({pixels, pcm, count, startFrame}) {
   const {width, height, fps, scale, sampleRate} = settings;
@@ -54,15 +61,16 @@ async function encode({pixels, pcm, count, startFrame}) {
       audio.push('-f', 'f32le', '-ar', String(sampleRate), '-ac', '1', '-i', 'batch.pcm');
     }
     if(webmMux){
-      run(...webmVideoArgs(settings));if(sampleRate)run(...webmAudioArgs(settings,count,startFrame));
+      run(...webmVideoArgs(settings));verifyPixels('batch.ivf',rgba);if(sampleRate)run(...webmAudioArgs(settings,count,startFrame));
       webmParts=[];const frames=await webmMux.append(core.FS.readFile('batch.ivf'),sampleRate?core.FS.readFile('batch.opus'):null,count);
       const commit=store.append(webmParts,frames);timeline.frames=frames;webmParts=null;postMessage({type:'committed',...commit});return;
     }
       run('-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', width + 'x' + height, '-framerate', String(fps), '-i', 'batch.rgba', ...audio,
-      ...h264VideoArgs(settings), '-threads', '1', '-bf', '0',
+      ...mp4VideoArgs(settings), '-threads', '1', '-bf', '0',
       '-g', String(fps * 2 + 1), '-sc_threshold', '0', '-video_track_timescale', '120000',
       ...(sampleRate ? ['-c:a', 'aac', '-b:a', (settings.audioKbps||128)+'k', '-af', 'asetpts=PTS+1024/SR/TB'] : ['-an']),
       '-movflags', '+empty_moov+default_base_moof+frag_keyframe+separate_moof', '-f', 'mp4', 'batch.mp4');
+    verifyPixels('batch.mp4',rgba);
     const result = stitchMp4(core.FS.readFile('batch.mp4'), count, timeline);
     const commit = store.append(result.parts, result.next.frames);
     timeline = result.next;

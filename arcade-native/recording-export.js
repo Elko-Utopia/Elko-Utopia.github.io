@@ -1,3 +1,4 @@
+import {flatMp4} from './recording-flat-mp4.js';
 // Export committed recordings without decoding/re-encoding. Only one 2-second
 // group of MP4 fragments is read at once. The MKV sink writes directly to OPFS.
 import {parseFragment} from './recording-mp4.js';
@@ -31,8 +32,8 @@ function tracks(moov){
     const kind=typeAt(hdlr,16),scale=u32(mdhd,mdhd[8]===1?28:20);
     const tkhd=child(b,'tkhd'),id=u32(tkhd,tkhd[8]===1?28:20);
     const stsd=child(child(child(mdia,'minf'),'stbl'),'stsd');
-    const entry=child(stsd,kind==='vide'?'avc1':'mp4a',16);
-    if(kind==='vide')out.push({id,kind,scale,codec:child(entry,'avcC',86).subarray(8),width:view(entry).getUint16(32),height:view(entry).getUint16(34)});
+    const entry=kind==='vide'?childBoxes(stsd,16).find(x=>x.type==='avc1'||x.type==='vp09')?.b:child(stsd,'mp4a',16);if(!entry)throw Error('Missing video sample entry');
+    if(kind==='vide'){const vp9=typeAt(entry,4)==='vp09';out.push({id,kind,scale,videoCodec:vp9?'vp9':'h264',codec:vp9?null:child(entry,'avcC',86).subarray(8),width:view(entry).getUint16(32),height:view(entry).getUint16(34)});}
     else if(kind==='soun'){
       const esds=child(entry,'esds',36),codec=descriptor(esds,12,esds.length,5);
       if(!codec)throw new Error('Missing AAC codec configuration');out.push({id,kind,scale,codec,channels:view(entry).getUint16(24),rate:u32(entry,32)/65536});
@@ -49,7 +50,7 @@ function signed(id,n){const b=new Uint8Array(8);view(b).setBigInt64(0,BigInt(n))
 const ebml=()=>elm(0x1a45dfa3,uint(0x4286,1),uint(0x42f7,1),uint(0x42f2,4),uint(0x42f3,8),str(0x4282,'matroska'),uint(0x4287,4),uint(0x4285,2));
 function header(ts,entry){
   const info=elm(0x1549a966,uint(0x2ad7b1,1000),flt(0x4489,entry.frames/entry.fps*1e6),str(0x4d80,'Boss Rush recorder'),str(0x5741,'Boss Rush recorder'));
-  const track=elm(0x1654ae6b,...ts.map(t=>elm(0xae,uint(0xd7,t.id),uint(0x73c5,t.id),uint(0x83,t.kind==='vide'?1:2),uint(0x9c,0),str(0x86,t.kind==='vide'?'V_MPEG4/ISO/AVC':'A_AAC'),elm(0x63a2,t.codec),...(t.kind==='vide'?[uint(0x23e383,Math.round(1e9/entry.fps)),elm(0xe0,uint(0xb0,t.width),uint(0xba,t.height))]:[elm(0xe1,flt(0xb5,t.rate),uint(0x9f,t.channels))]))));
+  const track=elm(0x1654ae6b,...ts.map(t=>elm(0xae,uint(0xd7,t.id),uint(0x73c5,t.id),uint(0x83,t.kind==='vide'?1:2),uint(0x9c,0),str(0x86,t.kind==='vide'?(t.videoCodec==='vp9'?'V_VP9':'V_MPEG4/ISO/AVC'):'A_AAC'),...(t.codec?[elm(0x63a2,t.codec)]:[]),...(t.kind==='vide'?[uint(0x23e383,Math.round(1e9/entry.fps)),elm(0xe0,uint(0xb0,t.width),uint(0xba,t.height))]:[elm(0xe1,flt(0xb5,t.rate),uint(0x9f,t.channels))]))));
   return {prefix:concat([ebml(),integer(0x18538067),new Uint8Array([0x01,255,255,255,255,255,255,255])]),info,track};
 }
 function packets(fragment,t){let ticks=fragment.base,offset=0;return fragment.samples.map(s=>{
@@ -120,7 +121,7 @@ export async function exportWebm(entry,progress=()=>{}){
           else throw Error(data.message||'WebM encoder failed');
         }catch(e){reject(e);}};
         // Explicitly send metadata only, never a session-length blob.
-        const {id,rawFrames,width,height,scale,fps,sampleRate,quality,videoKbps,audioKbps}=entry;deadline();worker.postMessage({id,rawFrames,width,height,scale,fps,sampleRate,quality,videoKbps,audioKbps,outputName});
+        const {id,rawFrames,width,height,scale,fps,sampleRate,quality,pixelExact,videoKbps,audioKbps}=entry;deadline();worker.postMessage({id,rawFrames,width,height,scale,fps,sampleRate,quality,pixelExact,videoKbps,audioKbps,outputName});
       });
       const file=await (await dir.getFileHandle(outputName)).getFile();if(file.size!==bytes)throw Error('WebM output length mismatch');
       complete=true;progress(100);return file.slice(0,file.size,mime.webm);
@@ -166,8 +167,8 @@ export async function exportRecording(entry,format,progress=()=>{}){
   if(format==='webm'){if(entry.codec==='webm'&&entry.blob){progress(0);const blob=await finalizedWebm(entry);progress(100);return blob;}return exportWebm(entry,progress);}
   if(entry.codec==='webm'){if(format==='mkv'){progress(0);const blob=await webmAsMatroska(entry);progress(100);return blob;}throw Error('This format requires the complete original source archive');}
   progress(0);
-  if(format==='mp4'){progress(100);return entry.blob;}
-  if(format==='mov'){const blob=await fragmentedMov(entry.blob);progress(100);return blob;}
+  if(format==='mov'&&entry.videoCodec==='vp9')throw Error('MOV requires the original source to encode RGB AVC');
+  if(format==='mp4'||format==='mov')return flatMp4(entry,format,progress);
   // A uniquely named temporary output keeps the canonical recording intact.
   const root=await navigator.storage.getDirectory(),dir=await root.getDirectoryHandle('arcade-recording-exports',{create:true});
   const name=entry.id+'-'+entry.frames+'.mkv';const h=await dir.getFileHandle(name,{create:true});

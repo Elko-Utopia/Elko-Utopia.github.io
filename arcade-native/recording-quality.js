@@ -10,9 +10,15 @@ export function recordingQuality(settings={}) {
   const limitMiB=STORAGE_LIMITS.includes(settings.limitMiB)?settings.limitMiB:512;
   return {quality,videoKbps,audioKbps,limitMiB,archiveRaw:settings.archiveRaw===true};
 }
-// New sessions are RGB-lossless only. Preserve legacy settings solely for recovery.
+// Preserve RGB-lossless profiles for non-MP4 recordings and historical recovery.
 export function pixelExactQuality(settings={}) {return {...recordingQuality(settings),quality:'lossless',pixelExact:true};}
 export const codecForFormat = format => format==='webm'?'webm':'mp4';
+export const videoCodecForFormat = format => format==='mp4'?'h264':format==='mov'?'h264rgb':'vp9';
+// Restore only the original MP4 encoder profile, not its capture/storage pipeline.
+// Never apply this to an existing recording being resumed.
+export function qualityForFormat(format,settings={}) {
+  return format==='mp4'?{...recordingQuality(settings),quality:'high',pixelExact:false,audioKbps:128}:pixelExactQuality(settings);
+}
 export function h264QualityArgs(meta) {
   if(meta.pixelExact)return ['-crf','0','-pix_fmt','rgb24'];
   if(!meta.quality)return ['-crf','15','-pix_fmt','yuv420p']; // legacy recovery
@@ -32,8 +38,18 @@ export function vp9QualityArgs(meta) {
   if(q.quality==='bitrate')return ['-b:v',q.videoKbps+'k','-pix_fmt','yuv420p'];
   return ['-b:v','0','-crf',String({economy:40,balanced:32,high:24}[q.quality]),'-pix_fmt','yuv420p'];
 }
+// VP9 RGB avoids the RGB-AVC hardware/browser colour interpretation issue.
+// MOV retains RGB-AVC; old committed AVC archives retain their codec.
+export function mp4VideoArgs(meta) {
+  if(meta.videoCodec!=='vp9')return h264VideoArgs(meta);
+  return ['-vf',`format=gbrp,scale=${meta.width*meta.scale}:${meta.height*meta.scale}:flags=neighbor`,'-c:v','libvpx-vp9','-lossless','1','-pix_fmt','gbrp','-deadline','realtime','-cpu-used','6','-lag-in-frames','0','-auto-alt-ref','0','-colorspace','rgb','-color_range','pc'];
+}
+export function canDirectExport(entry,format) {
+  if(entry.codec==='webm')return format==='webm'||format==='mkv';
+  return format==='mp4'||format==='mkv'||(format==='mov'&&entry.videoCodec!=='vp9');
+}
 export function canExportFormat(entry,format) {
-  return (entry.codec==='webm'&&format==='mkv') || codecForFormat(format)===(entry.codec||'mp4') || (entry.rawStart===0 && entry.rawFrames>0 && entry.rawFrames>=(entry.frames||0));
+  return canDirectExport(entry,format) || (entry.rawStart===0 && entry.rawFrames>0 && entry.rawFrames>=(entry.frames||0));
 }
 // Bound disk backlog by actual bytes, not by an arbitrary recording duration.
 // Leave room for the final capture queue; the total budget is checked separately.

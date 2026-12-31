@@ -36,7 +36,7 @@ function words(...values) {
   return b;
 }
 function flags(b) { return u32(b, 8) & 0xffffff; }
-export function parseFragment(moof, mdat, stitched = false) {
+export function parseFragment(moof, mdat, stitched = false, payloadSize = mdat.length - 8) {
   const traf = children(one(children(moof), 'traf'));
   const tfhd = one(traf, 'tfhd'), trun = one(traf, 'trun'), tfdt = one(traf, 'tfdt');
   const tf = flags(tfhd), tr = flags(trun), track = u32(tfhd, 12);
@@ -61,8 +61,8 @@ export function parseFragment(moof, mdat, stitched = false) {
     if (!d || !s) fail('empty sample');
     samples.push({ d, s, f });
   }
-  if (p !== trun.length || samples.reduce((n, s) => n + s.s, 0) !== mdat.length - 8) fail('sample sizes do not match payload');
-  return { track, tfhd, samples, base, payload: mdat.subarray(8) };
+  if (p !== trun.length || samples.reduce((n, s) => n + s.s, 0) !== payloadSize) fail('sample sizes do not match payload');
+  return { track, tfhd, samples, base, payload: mdat ? mdat.subarray(8) : null };
 }
 function outputFragment({tfhd, samples, payload}, base, sequence) {
   const mfhd = box('mfhd', words(0, sequence));
