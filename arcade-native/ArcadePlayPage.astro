@@ -572,41 +572,36 @@ const labelsZh = arcadeLabels(true);
   }
   #record-settings header { display: flex; align-items: center; justify-content: space-between; }
   #record-settings strong { font-size: 14px; }
-  #record-settings header span {
-    padding: 2px 6px;
-    background: var(--tool-feature);
-    color: var(--tool-accent);
-    border-radius: 5px;
-    font: 650 11px var(--arcade-mono);
+  #record-settings [hidden] { display: none !important; }
+  #record-settings .record-basic { display: grid; gap: 9px; margin-top: 12px; }
+  #record-settings fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+  #record-settings details fieldset { margin-top: 10px; }
+  #record-settings legend { float: left; padding: 0; margin-bottom: 4px; }
+  #record-settings [data-resolution] { float: right; margin: 0; font: 500 11px/1.5 var(--arcade-mono); color: var(--tool-accent); }
+  #record-settings .record-choices {
+    clear: both; display: flex; gap: 3px; padding: 3px;
+    background: color-mix(in srgb, var(--arcade-ink) 7%, transparent); border-radius: 8px;
   }
-  #record-settings fieldset { min-width: 0; margin: 13px 0 0; border: 0; padding: 0; }
-  #record-settings legend { float: left; padding: 0; margin-bottom: 6px; }
-  #record-settings small { float: right; font: 500 11px/1.5 var(--arcade-mono); color: var(--tool-accent); }
-  #record-settings [data-quality-hint], #record-settings [data-size-estimate], #record-settings [data-limit-hint] { float: none; display: block; margin-top: 5px; }
-  #record-settings [data-bitrate] { width: 100%; min-width: 0; color: var(--arcade-ink); background: var(--arcade-surface); border: 1px solid var(--arcade-border); border-radius: 5px; padding: 6px; font: inherit; }
-  #record-settings [data-archive-label] { display: block; clear: both; margin-top: 12px; }
-  #record-settings [data-archive-hint] { font-size: 11px; opacity: .8; margin: 4px 0 0; }
+  #record-settings .record-choices button { min-width: 0; padding: 2px 3px; white-space: normal; line-height: 1.2; }
   #record-settings [data-quality] { flex-wrap: wrap; }
   #record-settings [data-quality] button { flex: 1 0 28%; }
-  #record-settings small[data-webm-hint] { float: none; display: block; margin-top: 5px; }
-  #record-settings small[data-webm-hint][hidden] { display: none; }
-  #record-settings fieldset div {
-    clear: both;
-    display: flex;
-    gap: 3px;
-    padding: 3px;
-    background: color-mix(in srgb, var(--arcade-ink) 7%, transparent);
-    border-radius: 8px;
+  #record-settings .record-choices button[aria-pressed="true"] {
+    font-weight: 700; background: var(--tool-feature); color: var(--tool-accent); border-color: var(--tool-feature-border);
   }
+  #record-settings .record-setting-row { display: grid; grid-template-columns: 1fr minmax(0, 1.65fr); gap: 8px; align-items: center; }
+  #record-settings .record-setting-row { margin-top: 9px; }
+  #record-settings [data-bitrate] {
+    width: 100%; min-width: 0; box-sizing: border-box; min-height: 32px; padding: 4px 6px;
+    color: var(--arcade-ink); background: var(--arcade-surface);
+    border: 1px solid var(--arcade-border); border-radius: 6px; font: inherit;
+  }
+  #record-settings details { margin-top: 12px; border-top: 1px solid var(--arcade-border); padding-top: 10px; }
+  #record-settings summary { cursor: pointer; color: var(--arcade-ink); }
+  #record-settings small, #record-settings [data-archive-hint] { display: block; font-size: 11px; opacity: .8; margin: 5px 0 0; }
+  #record-settings [data-archive-label] { display: block; margin-top: 12px; }
   #record-settings button { flex: 1; min-height: 32px; padding: 0; border-color: transparent; background: transparent; }
   #record-settings button:hover { background: var(--arcade-surface-hover); }
-  #record-settings button[aria-pressed="true"] {
-    font-weight: 700;
-    background: var(--tool-feature);
-    color: var(--tool-accent);
-    border-color: var(--tool-feature-border);
-  }
-  [data-recording-backups] { clear: both; margin-top: 14px; border-top: 1px solid var(--arcade-border); padding-top: 12px; }
+  [data-recording-backups] { margin-top: 8px; }
   [data-recording-backups] p { margin: 6px 0; font-size: 11px; opacity: .8; }
   #record-settings .record-backup { margin-top: 8px; padding: 8px; border: 1px solid var(--arcade-border); border-radius: 8px; }
   #record-settings .record-backup > div:last-child { display: flex; gap: 4px; margin-top: 4px; }

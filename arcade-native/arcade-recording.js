@@ -34,52 +34,60 @@ function recordingOptions(actions, canvas, zh, onOpen) {
   panel.hidden = true;
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', title);
-  panel.innerHTML = `<header><strong>${title}</strong><span data-format-label>MP4</span></header>
-    <fieldset><legend>${zh ? '放大倍率' : 'Scale'}</legend><small></small><div data-scale></div></fieldset>
-    <fieldset><legend>${zh ? '录制帧率' : 'Frame rate'} (FPS)</legend><div data-fps></div></fieldset>
-    <fieldset><legend>${zh ? '导出格式' : 'Export format'}</legend><div data-format></div></fieldset>
-    <fieldset><legend>${zh?'视频画质':'Video quality'}</legend><div data-quality></div><small data-quality-hint></small></fieldset>
-    <fieldset data-bitrate-field hidden><legend>${zh?'目标视频码率 (kbps)':'Target video bitrate (kbps)'}</legend><div><input data-bitrate type="number" min="100" max="50000" step="100" inputmode="numeric" aria-label="${zh?'视频码率':'Video bitrate'}"></div><small data-size-estimate></small></fieldset>
-    <fieldset><legend>${zh?'音频码率 (kbps)':'Audio bitrate (kbps)'}</legend><div data-audio></div></fieldset>
-    <fieldset><legend>${zh?'单次备份空间预算 (MiB)':'Per-recording backup budget (MiB)'}</legend><div data-limit></div><small data-limit-hint>${zh?'达到预算时自动停止并保留已录内容。':'Stops near budget and preserves captured content.'}</small></fieldset>
-    <label data-archive-label><input type="checkbox" data-archive> ${zh?'保留全程原始画面与音频（可重新选码率编码）':'Keep full original frames and audio (re-encode at another bitrate)'}</label>
-    <p data-archive-hint></p>
-    <section data-recording-backups aria-live="polite"></section>`;
+  panel.innerHTML = `<header><strong>${title}</strong></header>
+    <div class="record-basic">
+      <fieldset><legend>${zh?'分辨率':'Resolution'}</legend><small data-resolution></small><div class="record-choices" data-scale></div></fieldset>
+      <fieldset><legend>${zh?'帧率 (FPS)':'Frame rate (FPS)'}</legend><div class="record-choices" data-fps></div></fieldset>
+      <fieldset><legend>${zh?'格式':'Format'}</legend><div class="record-choices" data-format></div></fieldset>
+      <fieldset><legend>${zh?'画质':'Quality'}</legend><div class="record-choices" data-quality></div></fieldset>
+    </div>
+    <details data-record-advanced><summary>${zh?'高级设置':'Advanced settings'}</summary>
+      <label class="record-setting-row" data-bitrate-field hidden>${zh?'视频码率 (kbps)':'Video bitrate (kbps)'}<input data-bitrate type="number" min="100" max="50000" step="100" inputmode="numeric"></label>
+      <small data-size-estimate hidden></small>
+      <small data-quality-hint></small>
+      <fieldset><legend>${zh?'音频码率 (kbps)':'Audio bitrate (kbps)'}</legend><div class="record-choices" data-audio></div></fieldset>
+      <fieldset><legend>${zh?'单次空间预算 (MiB)':'Storage budget (MiB)'}</legend><div class="record-choices" data-limit></div></fieldset>
+      <label data-archive-label><input type="checkbox" data-archive> ${zh?'保留全程原始数据':'Keep full original data'}</label>
+      <p data-archive-hint></p>
+    </details>
+    <details data-record-history><summary>${zh?'录像备份':'Recording backups'}</summary><section data-recording-backups aria-live="polite"></section></details>`;
   actions.append(trigger, panel);
-  const resolution = panel.querySelector('small');
   const scaleGroup = panel.querySelector('[data-scale]');
   const fpsGroup = panel.querySelector('[data-fps]');
   const formatGroup = panel.querySelector('[data-format]');
   const qualityGroup=panel.querySelector('[data-quality]'),audioGroup=panel.querySelector('[data-audio]'),limitGroup=panel.querySelector('[data-limit]');
   const bitrateInput=panel.querySelector('[data-bitrate]'),archiveInput=panel.querySelector('[data-archive]');
-  const qualityNames=zh?['省空间','标准','高清','码率','无损']:['Small','Standard','High','Bitrate','Lossless'];
+  const advanced=panel.querySelector('[data-record-advanced]'),history=panel.querySelector('[data-record-history]');
+  const qualityNames=zh?['省空间','标准','高清','自定义码率','无损']:['Small','Standard','High','Custom bitrate','Lossless'];
   const groups=[scaleGroup,fpsGroup,formatGroup,qualityGroup,audioGroup,limitGroup];
   function persist(){try{localStorage.setItem(key,JSON.stringify({scale,fps,format,...quality}));}catch{}}
   function values(group){return group===scaleGroup?scales:group===fpsGroup?rates:group===formatGroup?RECORDING_FORMATS:group===qualityGroup?QUALITY_PRESETS:group===audioGroup?AUDIO_RATES:STORAGE_LIMITS;}
   function current(group){return group===scaleGroup?scale:group===fpsGroup?fps:group===formatGroup?format:group===qualityGroup?quality.quality:group===audioGroup?quality.audioKbps:quality.limitMiB;}
 
   function refresh() {
-    resolution.textContent = canvas.width * scale + ' × ' + canvas.height * scale;
+    panel.querySelector('[data-resolution]').textContent=canvas.width*scale+' × '+canvas.height*scale;
     trigger.title = title + ' · ' + scale + '× · ' + fps + ' FPS';
-    panel.querySelector('[data-format-label]').textContent = format.toUpperCase();
-    panel.querySelector('[data-bitrate-field]').hidden=quality.quality!=='bitrate';
+    const custom=quality.quality==='bitrate';
+    panel.querySelector('[data-bitrate-field]').hidden=!custom;
+    panel.querySelector('[data-size-estimate]').hidden=!custom;
     bitrateInput.value=quality.videoKbps;archiveInput.checked=quality.archiveRaw;
-    panel.querySelector('[data-size-estimate]').textContent=(zh?'目标大小约 ':'Target size ~')+((quality.videoKbps+quality.audioKbps)*60/8000).toFixed(1)+' MB/min';
-    panel.querySelector('[data-quality-hint]').textContent=quality.quality==='lossless'?(format==='webm'?(zh?'VP9 无损画面；音频有损':'Lossless VP9 picture; lossy audio'):(zh?'H.264 YUV444 无损编码；色彩转换和音频有损':'Lossless H.264 YUV444 coding; color conversion and audio are lossy')):quality.quality==='bitrate'?(zh?'目标码率，非严格文件大小':'Target bitrate, not an exact size'):(zh?'固定画质，码率随画面变化':'Constant quality, variable bitrate');
-    panel.querySelector('[data-archive-hint]').textContent=quality.archiveRaw?(zh?'原始备份可能很大，计入空间预算。':'Full source archive can be large and counts toward budget.'):(zh?'默认仅保留压缩视频；未编码片段临时保存。':'Only compressed video is retained by default; pending source batches are saved temporarily.');
-    for (const group of groups)for (const option of group.children) option.setAttribute('aria-pressed', String(option.value === String(current(group))));
+    panel.querySelector('[data-size-estimate]').textContent=(zh?'约 ':'~ ')+((quality.videoKbps+quality.audioKbps)*60/8000).toFixed(1)+' MB/min';
+    panel.querySelector('[data-quality-hint]').textContent=quality.quality==='lossless'?(format==='webm'?(zh?'无损画面，音频有损':'Lossless picture, lossy audio'):(zh?'无损编码，色彩转换和音频有损':'Lossless coding; color conversion and audio are lossy')):custom?(zh?'目标码率，大小为估算值':'Target bitrate; size is approximate'):'';
+    panel.querySelector('[data-quality-hint]').hidden=!custom&&quality.quality!=='lossless';
+    panel.querySelector('[data-archive-hint]').textContent=quality.archiveRaw?(zh?'原始数据计入空间预算，可能很大。':'Source data can be large and counts toward budget.'):(zh?'自动保留压缩录像，达到预算时保存并停止。':'Compressed backup is automatic; stops and saves near budget.');
+    for(const group of groups)for(const option of group.children)option.setAttribute('aria-pressed',String(option.value===String(current(group))));
   }
   for (const group of groups) {
     for (const value of values(group)) {
-      const option = document.createElement('button');
-      option.type = 'button';
-      option.value = String(value);
-      option.textContent = group === formatGroup ? value.toUpperCase() : group===qualityGroup?qualityNames[QUALITY_PRESETS.indexOf(value)]:value + (group === scaleGroup ? '×' : '');
-      option.onclick = () => {
-        if (group === scaleGroup) scale = value;
-        else if (group === fpsGroup) fps = value;
+      const option=document.createElement('button');
+      option.type='button';
+      option.value=String(value);
+      option.textContent=group===scaleGroup?value+'×':group===formatGroup?value.toUpperCase():group===qualityGroup?qualityNames[QUALITY_PRESETS.indexOf(value)]:String(value);
+      option.onclick=()=>{
+        if(group===scaleGroup)scale=value;
+        else if(group===fpsGroup)fps=value;
         else if(group===formatGroup)format=value;
-        else if(group===qualityGroup)quality.quality=value;
+        else if(group===qualityGroup){quality.quality=value;if(value==='bitrate')advanced.open=true;}
         else if(group===audioGroup)quality.audioKbps=value;
         else quality.limitMiB=value;
         refresh();persist();
@@ -90,10 +98,11 @@ function recordingOptions(actions, canvas, zh, onOpen) {
   bitrateInput.onchange=()=>{quality=recordingQuality({...quality,videoKbps:Math.min(50000,Math.max(100,Math.round(Number(bitrateInput.value)||2000)))});refresh();persist();};
   archiveInput.onchange=()=>{quality.archiveRaw=archiveInput.checked;refresh();persist();};
   refresh();
+  history.addEventListener('toggle',()=>{if(history.open&&!panel.hidden)onOpen?.(panel.querySelector('[data-recording-backups]'));});
   const setOpen = open => {
     panel.hidden = !open;
     trigger.setAttribute('aria-expanded', String(open));
-    if (open) onOpen?.(panel.querySelector('[data-recording-backups]'));
+    if(open&&history.open)onOpen?.(panel.querySelector('[data-recording-backups]'));
   };
   trigger.onclick = () => setOpen(panel.hidden);
   const controller = new AbortController();
@@ -184,17 +193,16 @@ export function bindArcadeRecording(host, canvas, runtime, onStatus) {
   async function refreshBackups(panel) {
     const request = ++backupRequest;
     const make = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
-    const title = make('strong', zh ? '录像备份' : 'Recording backups');
-    const hint = make('p', zh ? '默认保留压缩录像和未完成编码的原始片段。下载后仍保留，需手动删除。' : 'Compressed recordings and pending source batches are retained by default. Backups remain until manually deleted.');
+    const hint = make('p', zh ? '下载后仍保留备份，可手动删除。' : 'Backups remain after download until manually deleted.');
     const loading = make('p', zh ? '读取中…' : 'Loading…');
-    panel.replaceChildren(title, hint, loading);
+    panel.replaceChildren(hint, loading);
     try {
       const encoded = await listRecordings(host.dataset.game, recording?.id), raw = await listRawRecordings(host.dataset.game, recording?.id);
       const byId=new Map(encoded.map(e=>[e.id,e]));
       for(const e of raw)byId.set(e.id,{...e,...byId.get(e.id),rawStart:e.rawStart,rawFrames:e.rawFrames,rawBytes:e.rawBytes});
       const entries=[...byId.values()].sort((a,b)=>b.created-a.created);
       if (request !== backupRequest || disposed) return;
-      panel.replaceChildren(title, hint);
+      panel.replaceChildren(hint);
       if (!entries.length) panel.append(make('p', zh ? '暂无可恢复录像' : 'No recordings to recover'));
       for (const entry of entries) {
         const row = document.createElement('div'); row.className = 'record-backup';
