@@ -36,7 +36,7 @@ async function access(dir, name) {
   const h = await dir.getFileHandle(name, {create: true});
   return h.createSyncAccessHandle();
 }
-export async function createRecordingStore(meta) {
+export async function createRecordingStore(meta, resume = false) {
   const parent = await root(true), dir = await parent.getDirectoryHandle(meta.id, {create: true});
   let media, journal, metadata, release;
   let bytes = 0, sequence = 0, frames = 0, closed = false;
@@ -56,12 +56,19 @@ export async function createRecordingStore(meta) {
         }).catch(reject);
       });
     }
+    if (resume) {
+      const prior=await readEntry(dir);
+      if(!prior)throw new Error('No committed recording to resume');
+      bytes=prior.bytes;sequence=prior.sequence;frames=prior.frames;
+    } else {
     metadata = await access(dir, 'meta.json');
     const encoded = new TextEncoder().encode(JSON.stringify(meta));
     if (metadata.getSize()) throw new Error('Recording session already exists');
     writeAll(metadata, encoded, 0); metadata.flush(); metadata.close(); metadata = null;
-    media = await access(dir, 'recording.mp4'); journal = await access(dir, 'commits.bin');
-    if (media.getSize() || journal.getSize()) throw new Error('Recording files already exist');
+    }
+    media = await access(dir, meta.codec==='webm'?'recording.webm':'recording.mp4'); journal = await access(dir, 'commits.bin');
+    if(resume){media.truncate(bytes);media.flush();journal.truncate(sequence*ENTRY_BYTES);journal.flush();}
+    else if (media.getSize() || journal.getSize()) throw new Error('Recording files already exist');
     return {
       append(parts, endFrame) {
         if (closed || !Number.isSafeInteger(endFrame) || endFrame <= frames || endFrame > 0xffffffff) throw new Error('Invalid recording commit');
@@ -80,11 +87,11 @@ export async function createRecordingStore(meta) {
 async function readEntry(dir) {
   const get = async name => (await dir.getFileHandle(name)).getFile();
   const meta = JSON.parse(await (await get('meta.json')).text());
-  const file = await get('recording.mp4');
+  const file = await get(meta.codec==='webm'?'recording.webm':'recording.mp4');
   const journal = await get('commits.bin');
   const commit = lastCommit(await journal.arrayBuffer(), file.size);
   if (!commit.bytes || ![24, 60, 120].includes(meta.fps)) return null;
-  return {...meta, ...commit, blob: file.slice(0, commit.bytes, 'video/mp4')};
+  return {...meta, ...commit, blob: file.slice(0, commit.bytes, meta.codec==='webm'?'video/webm':'video/mp4')};
 }
 export async function getRecording(id) {
   const dir = await (await root()).getDirectoryHandle(id);
@@ -99,7 +106,7 @@ export async function listRecordings(game, exclude) {
     try {
       const meta = JSON.parse(await (await (await dir.getFileHandle('meta.json')).getFile()).text());
       if (meta.game !== game) continue;
-      const file = await (await dir.getFileHandle('recording.mp4')).getFile();
+      const file = await (await dir.getFileHandle(meta.codec==='webm'?'recording.webm':'recording.mp4')).getFile();
       const journal = await (await dir.getFileHandle('commits.bin')).getFile();
       const commit = lastCommit(await journal.arrayBuffer(), file.size);
       // Don't retain File objects for every backup in the menu.

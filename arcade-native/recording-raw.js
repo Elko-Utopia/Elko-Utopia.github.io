@@ -33,6 +33,12 @@ export async function openRawStore(meta){
     }catch{/* Store original bytes if compression fails. */}}
     const header=new Uint8Array(HEADER),v=view(header);v.setUint32(0,MAGIC);v.setUint32(4,frames);v.setUint32(8,count);v.setUint32(12,p.length);v.setUint32(16,a.length);v.setUint32(20,pixels.BYTES_PER_ELEMENT);v.setUint32(24,compressed);v.setUint32(28,payload.length);header.set(new Uint8Array(await crypto.subtle.digest('SHA-256',payload)),32);
     await write(dir,name(frames),[header,payload]);frames+=count;bytes+=HEADER+payload.length;return {frames,bytes};
+  },async prune(endFrame){
+    if(meta.archiveRaw!==false)return {frames,bytes};
+    if(!Number.isSafeInteger(endFrame)||endFrame<0||endFrame>frames)throw new Error('Invalid prune watermark');
+    const files=[];for await(const [n,h] of dir.entries())if(h.kind==='file'&&/^\d{12}\.raw$/.test(n))files.push(n);files.sort();
+    for(const n of files){const start=Number(n.slice(0,12));if(start>=endFrame)break;const f=await file(dir,n),h=await batchHeader(f,meta,start);if(start+h.count>endFrame)break;await dir.removeEntry(n);bytes-=f.size;}
+    return {frames,bytes};
   },close(){if(!closed){closed=true;release();}}};
 }
 async function batchHeader(f,meta,start){
@@ -51,14 +57,15 @@ export async function readRawBatch(id,meta,start){
   return {startFrame:start,count:h.count,pixels:h.size===4?new Uint32Array(raw,0,h.pixels/4):new Uint8Array(raw,0,h.pixels),pcm:h.audio?new Float32Array(raw.slice(h.pixels)):null};
 }
 async function rawEntry(dir){
-  const meta=JSON.parse(await (await file(dir,'meta.json')).text());let frames=0,bytes=0;
+  const meta=JSON.parse(await (await file(dir,'meta.json')).text());let frames=0,bytes=0,rawStart=0;
   // Read only headers, not the actual media. Stop at the first torn/gapped batch.
   const files=[];for await(const [n,h] of dir.entries())if(h.kind==='file'&&/^\d{12}\.raw$/.test(n))files.push(n);files.sort();
+  if(meta.archiveRaw===false&&files.length)frames=rawStart=Number(files[0].slice(0,12));
   for(const n of files){if(n!==name(frames))break;try{const f=await file(dir,n),h=await batchHeader(f,meta,frames);frames+=h.count;bytes+=f.size;}catch{break;}}
-  return {...meta,rawFrames:frames,rawBytes:bytes};
+  return {...meta,rawStart,rawFrames:frames,rawBytes:bytes};
 }
 export async function listRawRecordings(game,exclude){let r;try{r=await root();}catch(e){if(e.name==='NotFoundError')return [];throw e;}const out=[];
-  for await(const [id,dir] of r.entries())if(dir.kind==='directory'&&id!==exclude){try{const entry=await rawEntry(dir);if(entry.game===game&&entry.rawFrames)out.push(entry);}catch{}}
+  for await(const [id,dir] of r.entries())if(dir.kind==='directory'&&id!==exclude){try{const entry=await rawEntry(dir);if(entry.game===game&&entry.rawFrames>entry.rawStart)out.push(entry);}catch{}}
   return out;
 }
 export async function deleteRawRecording(id,beforeRemove=()=>{}){const remove=async()=>{await beforeRemove();try{await (await root()).removeEntry(id,{recursive:true});}catch(e){if(e.name!=='NotFoundError')throw e;}};

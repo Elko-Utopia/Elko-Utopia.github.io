@@ -120,22 +120,58 @@ export async function exportWebm(entry,progress=()=>{}){
           else throw Error(data.message||'WebM encoder failed');
         }catch(e){reject(e);}};
         // Explicitly send metadata only, never a session-length blob.
-        const {id,rawFrames,width,height,scale,fps,sampleRate}=entry;deadline();worker.postMessage({id,rawFrames,width,height,scale,fps,sampleRate,outputName});
+        const {id,rawFrames,width,height,scale,fps,sampleRate,quality,videoKbps,audioKbps}=entry;deadline();worker.postMessage({id,rawFrames,width,height,scale,fps,sampleRate,quality,videoKbps,audioKbps,outputName});
       });
       const file=await (await dir.getFileHandle(outputName)).getFile();if(file.size!==bytes)throw Error('WebM output length mismatch');
       complete=true;progress(100);return file.slice(0,file.size,mime.webm);
     }finally{clearTimeout(timer);worker.terminate();if(!complete)try{await dir.removeEntry(outputName);}catch{}}
   });}finally{clearTimeout(lockTimer);}
 }
+// Patch only the fixed 8-byte Duration in the live WebM header on export.
+// Do not modify the journaled media or load the complete recording into RAM.
+export async function finalizedWebm(entry) {
+  const blob=entry.blob,head=new Uint8Array(await blob.slice(0,4096).arrayBuffer());
+  function field(at,id=false){const first=head[at];if(!first)throw Error('Invalid EBML header');let n=1;while(n<=8&&!(first&(1<<(8-n))))n++;if(n>8||at+n>head.length)throw Error('Truncated EBML field');let value=BigInt(id?first:first&((1<<(8-n))-1));for(let i=1;i<n;i++)value=(value<<8n)|BigInt(head[at+i]);return {n,value};}
+  function element(at){const id=field(at,true),size=field(at+id.n),start=at+id.n+size.n;return {id:Number(id.value),start,end:start+Number(size.value)};}
+  const ebml=element(0),segment=element(ebml.end);if(ebml.id!==0x1a45dfa3||segment.id!==0x18538067)throw Error('Invalid WebM header');
+  for(let p=segment.start;p<head.length;){const el=element(p);if(el.id===0x1549a966){for(let q=el.start;q<el.end;){const item=element(q);if(item.id===0x4489&&item.end-item.start===8){const d=new Uint8Array(8);view(d).setFloat64(0,entry.frames/entry.fps*1e6);return new Blob([blob.slice(0,item.start),d,blob.slice(item.end)],{type:mime.webm});}q=item.end;}break;}p=el.end;}
+  return blob; // pre-existing live header without duration remains playable
+}
+// VP9/Opus are valid Matroska codecs. Update the small EBML header's DocType,
+// keeping the segment and all packet/cluster data identical. Cue offsets are
+// segment-relative, so moving the segment start does not invalidate them.
+export async function webmAsMatroska(entry){
+  const blob=await finalizedWebm(entry),head=new Uint8Array(await blob.slice(0,4096).arrayBuffer());
+  if(view(head).getUint32(0)!==0x1a45dfa3||!(head[4]&0x80))throw Error('Unsupported WebM EBML header');
+  const length=head[4]&0x7f,end=5+length;
+  // This recorder writes a short, single-byte-sized EBML header. Find the
+  // actual DocType element rather than replacing arbitrary payload strings.
+  for(let at=5;at<end;){let idLen=1;while(idLen<=4&&!(head[at]&(1<<(8-idLen))))idLen++;if(idLen>4)throw Error('Invalid EBML id');
+    const sizeAt=at+idLen;if(!(head[sizeAt]&0x80))throw Error('Unsupported EBML child size');const n=head[sizeAt]&127,p=sizeAt+1;
+    if(p+n>end)throw Error('Invalid EBML child');
+    if(idLen===2&&head[at]===0x42&&head[at+1]===0x82&&n===4&&typeAt(head,p)==='webm'){
+      const type=te.encode('matroska'),header=new Uint8Array(end+4);if(length+4>=127)throw Error('EBML header too long');
+      header.set(head.subarray(0,sizeAt));header[4]=0x80|(length+4);header[sizeAt]=0x80|type.length;header.set(type,p);header.set(head.subarray(p+n,end),p+type.length);
+      return new Blob([header,blob.slice(end)],{type:mime.mkv});
+    }at=p+n;
+  }throw Error('WebM DocType not found');
+}
+export async function deleteRecordingExports(id){
+  let dir;try{dir=await (await navigator.storage.getDirectory()).getDirectoryHandle('arcade-recording-exports');}catch(e){if(e.name==='NotFoundError')return;throw e;}
+  const names=[];for await(const [name] of dir.entries())if(name.startsWith(id+'-')&&/^(?:\d+|[0-9a-f-]{36})\.(?:mkv|webm)$/.test(name.slice(id.length+1)))names.push(name);
+  for(const name of names)await dir.removeEntry(name);
+}
 export async function exportRecording(entry,format,progress=()=>{}){
   if(!RECORDING_FORMATS.includes(format))throw new Error('Unsupported export format');
-  if(format==='webm')return exportWebm(entry,progress);
+  if(format==='webm'){if(entry.codec==='webm'&&entry.blob){progress(0);const blob=await finalizedWebm(entry);progress(100);return blob;}return exportWebm(entry,progress);}
+  if(entry.codec==='webm'){if(format==='mkv'){progress(0);const blob=await webmAsMatroska(entry);progress(100);return blob;}throw Error('This format requires the complete original source archive');}
   progress(0);
   if(format==='mp4'){progress(100);return entry.blob;}
   if(format==='mov'){const blob=await fragmentedMov(entry.blob);progress(100);return blob;}
   // A uniquely named temporary output keeps the canonical recording intact.
   const root=await navigator.storage.getDirectory(),dir=await root.getDirectoryHandle('arcade-recording-exports',{create:true});
-  const name=entry.id+'-'+crypto.randomUUID()+'.mkv';const h=await dir.getFileHandle(name,{create:true});
+  const name=entry.id+'-'+entry.frames+'.mkv';const h=await dir.getFileHandle(name,{create:true});
+  const existing=await h.getFile();if(existing.size){progress(100);return existing.slice(0,existing.size,mime.mkv);}
   let w;
   try{
     w=await h.createWritable();await remuxMatroska(entry,b=>w.write(b),fraction=>progress(Math.min(99,Math.floor(fraction*100))));

@@ -1,0 +1,32 @@
+// New recordings default to a compact, quality-controlled committed video.
+// Missing settings in old archives retain their original encoder arguments.
+export const QUALITY_PRESETS = ['economy','balanced','high','bitrate','lossless'];
+export const AUDIO_RATES = [64,96,128,192,256];
+export const STORAGE_LIMITS = [128,256,512,1024,2048];
+export function recordingQuality(settings={}) {
+  const quality=QUALITY_PRESETS.includes(settings.quality)?settings.quality:'balanced';
+  const videoKbps=Number.isInteger(settings.videoKbps)&&settings.videoKbps>=100&&settings.videoKbps<=50000?settings.videoKbps:2000;
+  const audioKbps=AUDIO_RATES.includes(settings.audioKbps)?settings.audioKbps:128;
+  const limitMiB=STORAGE_LIMITS.includes(settings.limitMiB)?settings.limitMiB:512;
+  return {quality,videoKbps,audioKbps,limitMiB,archiveRaw:settings.archiveRaw===true};
+}
+export const codecForFormat = format => format==='webm'?'webm':'mp4';
+export function h264QualityArgs(meta) {
+  if(!meta.quality)return ['-crf','15','-pix_fmt','yuv420p']; // legacy recovery
+  const q=recordingQuality(meta);
+  if(q.quality==='lossless')return ['-crf','0','-pix_fmt','yuv444p']; // lossless in encoded color space
+  if(q.quality==='bitrate')return ['-b:v',q.videoKbps+'k','-maxrate',q.videoKbps+'k','-bufsize',q.videoKbps*2+'k','-pix_fmt','yuv420p'];
+  return ['-crf',String({economy:30,balanced:23,high:15}[q.quality]),'-pix_fmt','yuv420p'];
+}
+export function vp9QualityArgs(meta) {
+  if(!meta.quality||meta.quality==='lossless')return ['-lossless','1','-pix_fmt','gbrp'];
+  const q=recordingQuality(meta);
+  if(q.quality==='bitrate')return ['-b:v',q.videoKbps+'k','-pix_fmt','yuv420p'];
+  return ['-b:v','0','-crf',String({economy:40,balanced:32,high:24}[q.quality]),'-pix_fmt','yuv420p'];
+}
+export function canExportFormat(entry,format) {
+  return (entry.codec==='webm'&&format==='mkv') || codecForFormat(format)===(entry.codec||'mp4') || (entry.rawStart===0 && entry.rawFrames>0 && entry.rawFrames>=(entry.frames||0));
+}
+// Bound disk backlog by actual bytes, not by an arbitrary recording duration.
+// Leave room for the final capture queue; the total budget is checked separately.
+export const MAX_PENDING_RAW_BYTES=64*1024*1024;
