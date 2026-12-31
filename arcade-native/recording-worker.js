@@ -1,97 +1,77 @@
-// Single-threaded FFmpeg runs off the game thread. Only a short batch of raw
-// frames is kept; the video stream is copied, not re-encoded, at finalization.
+// Encode bounded, independently decodable MP4 batches. No session-length
+// video/audio files in WASM, no final remux, no full-video ArrayBuffer transfer.
 import createFFmpegCore from '@ffmpeg/core';
 import wasmPath from '@ffmpeg/core/wasm?url';
 import { PALETTE_U32 } from './image';
-
-let core, settings, pixels, used = 0, frames = 0, lastError = '';
-let video, sound;
-const limit = 256 * 1024 * 1024;
-let limitSent = false;
-
+import { newMp4Timeline, stitchMp4, audioSampleCount } from './recording-mp4.js';
+import {readRawBatch} from './recording-raw.js';
+import { createRecordingStore } from './recording-storage.js';
+let core, store, settings, timeline, lastError = '', busy = false, closed = false;
 function run(...args) {
   lastError = '';
   const result = core.exec('-hide_banner', '-loglevel', 'error', ...args);
   core.reset();
   if (result !== 0) throw new Error(lastError || 'FFmpeg failed ' + result);
 }
-
-function encodeBatch() {
-  if (!used) return;
-  const {width, height, fps, scale} = settings;
-  core.FS.writeFile('batch.rgba', new Uint8Array(pixels.buffer, 0, used * width * height * 4));
-  const resize = scale === 1 ? [] : ['-vf', 'scale=' + width * scale + ':' + height * scale + ':flags=neighbor'];
-  run('-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', width + 'x' + height,
-    '-framerate', String(fps), '-i', 'batch.rgba', ...resize,
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '15', '-threads', '1',
-    '-pix_fmt', 'yuv420p', '-bf', '0', '-f', 'h264', 'batch.h264');
-  core.FS.unlink('batch.rgba');
-  const bytes = core.FS.readFile('batch.h264');
-  core.FS.unlink('batch.h264');
-  core.FS.write(video, bytes, 0, bytes.length);
-  used = 0;
-  if (!limitSent && video.position + sound.position >= limit) {
-    limitSent = true;
-    postMessage({type: 'limit'});
+function unlink(name) { try { core.FS.unlink(name); } catch {} }
+async function start(data) {
+  settings = data;
+  timeline = newMp4Timeline(data.fps, data.sampleRate);
+  if (![1, 2, 3, 4].includes(data.scale) || data.width <= 0 || data.height <= 0 || data.width * data.height > 65536 || (data.width * data.scale) % 2 || (data.height * data.scale) % 2) throw new Error('Invalid recording dimensions');
+  store = await createRecordingStore({id: data.id, game: data.game, created: data.created, fps: data.fps, scale: data.scale, width: data.width, height: data.height, sampleRate: data.sampleRate});
+  const wasmURL = new URL(wasmPath, self.location.href).href;
+  core = await createFFmpegCore({ mainScriptUrlOrBlob: '#' + btoa(JSON.stringify({wasmURL})) });
+  core.setLogger(({message}) => { lastError = message; });
+  postMessage({type: 'ready'});
+}
+function encode({pixels, pcm, count, startFrame}) {
+  const {width, height, fps, scale, sampleRate} = settings;
+  if (startFrame !== timeline.frames || !Number.isInteger(count) || count <= 0 || count > fps * 2 || pixels.length !== count * width * height) throw new Error('Invalid recording batch');
+  let rgba = pixels;
+  if (!(pixels instanceof Uint32Array)) {
+    rgba = new Uint32Array(pixels.length);
+    for (let i = 0; i < pixels.length; i++) rgba[i] = PALETTE_U32[pixels[i] & 15];
   }
-}
-
-function appendFrame(indices, endFrame) {
-  const size = indices.length;
-  while (frames < endFrame) {
-    const start = used * size;
-    // The simulator already supplies palette-resolved RGBA pixels.
-    if (indices instanceof Uint32Array) pixels.set(indices, start);
-    else for (let i = 0; i < size; ++i) pixels[start + i] = PALETTE_U32[indices[i] & 15];
-    used++;
-    frames++;
-    if (used === settings.fps * 2) encodeBatch();
-  }
-}
-
-function finish() {
-  encodeBatch();
-  core.FS.close(video);
-  core.FS.close(sound);
-  const {fps, sampleRate} = settings;
-  const audio = sound.position ? [
-    '-f', 's16le', '-ar', String(sampleRate), '-ac', '1', '-i', 'sound.pcm',
-    '-c:a', 'aac', '-b:a', '128k', '-af', 'apad',
-  ] : [];
-  run('-fflags', '+genpts', '-r', String(fps), '-f', 'h264', '-i', 'video.h264',
-    ...audio, '-t', String(frames / fps), '-c:v', 'copy', '-movflags', '+faststart', 'game.mp4');
-  const bytes = core.FS.readFile('game.mp4');
-  postMessage({type: 'done', bytes}, [bytes.buffer]);
-}
-
-self.onmessage = async ({data}) => {
   try {
-    if (data.type === 'start') {
-      settings = data;
-      const wasmURL = new URL(wasmPath, self.location.href).href;
-      core = await createFFmpegCore({ mainScriptUrlOrBlob: '#' + btoa(JSON.stringify({wasmURL})) });
-      core.setLogger(({message}) => { lastError = message; });
-      pixels = new Uint32Array(data.width * data.height * data.fps * 2);
-      video = core.FS.open('video.h264', 'w');
-      sound = core.FS.open('sound.pcm', 'w');
-      postMessage({type: 'ready'});
-    } else if (data.type === 'frame') {
-      appendFrame(data.indices, data.endFrame);
-      postMessage({type: 'consumed'});
-    } else if (data.type === 'audio') {
-      const samples = data.samples;
-      const pcm = new Int16Array(samples.length);
-      for (let i = 0; i < samples.length; i++) pcm[i] = Math.max(-32768, Math.min(32767, samples[i] * 32768));
-      const bytes = new Uint8Array(pcm.buffer);
-      if (data.offset > sound.position / 2 + settings.sampleRate / 8) {
-        core.FS.llseek(sound, data.offset * 2, 0);
-      }
-      core.FS.write(sound, bytes, 0, bytes.length);
-    } else if (data.type === 'finish') {
-      finish();
+    core.FS.writeFile('batch.rgba', new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength));
+    const audio = [];
+    if (sampleRate) {
+      if (!(pcm instanceof Float32Array) || pcm.length !== audioSampleCount(startFrame, count, fps, sampleRate)) throw new Error('Invalid audio batch');
+      core.FS.writeFile('batch.pcm', new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength));
+      audio.push('-f', 'f32le', '-ar', String(sampleRate), '-ac', '1', '-i', 'batch.pcm');
     }
+    const resize = scale === 1 ? [] : ['-vf', 'scale=' + width * scale + ':' + height * scale + ':flags=neighbor'];
+    run('-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', width + 'x' + height, '-framerate', String(fps), '-i', 'batch.rgba', ...audio,
+      ...resize, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '15', '-threads', '1', '-pix_fmt', 'yuv420p', '-bf', '0',
+      '-g', String(fps * 2 + 1), '-sc_threshold', '0', '-video_track_timescale', '120000',
+      ...(sampleRate ? ['-c:a', 'aac', '-b:a', '128k', '-af', 'asetpts=PTS+1024/SR/TB'] : ['-an']),
+      '-movflags', '+empty_moov+default_base_moof+frag_keyframe+separate_moof', '-f', 'mp4', 'batch.mp4');
+    const result = stitchMp4(core.FS.readFile('batch.mp4'), count, timeline);
+    const commit = store.append(result.parts, result.next.frames);
+    timeline = result.next;
+    postMessage({type: 'committed', ...commit});
+  } finally { unlink('batch.rgba'); unlink('batch.pcm'); unlink('batch.mp4'); }
+}
+function finish() {
+  store.close(); closed = true;
+  postMessage({type: 'done', frames: timeline.frames});
+}
+self.onmessage = async ({data}) => {
+  if (closed) return;
+  try {
+    if (busy) throw new Error('Unexpected overlapping recording command');
+    busy = true;
+    if (data.type === 'start' && !settings) await start(data);
+    else if (data.type === 'batch' && core) {
+      const batch = data.pixels ? data : await readRawBatch(settings.rawId || settings.id, settings, data.startFrame);
+      if (batch.count !== data.count) throw new Error('Raw batch frame count mismatch');
+      encode(batch);
+    }
+    else if (data.type === 'finish' && core) finish();
+    else throw new Error('Unexpected recording command');
   } catch (error) {
+    closed = true;
+    store?.close();
     postMessage({type: 'error', message: String(error)});
-    self.onmessage = null;
-  }
+  } finally { busy = false; }
 };
