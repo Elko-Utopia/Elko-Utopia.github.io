@@ -10,16 +10,24 @@ export function recordingQuality(settings={}) {
   const limitMiB=STORAGE_LIMITS.includes(settings.limitMiB)?settings.limitMiB:512;
   return {quality,videoKbps,audioKbps,limitMiB,archiveRaw:settings.archiveRaw===true};
 }
+// New sessions are RGB-lossless only. Preserve legacy settings solely for recovery.
+export function pixelExactQuality(settings={}) {return {...recordingQuality(settings),quality:'lossless',pixelExact:true};}
 export const codecForFormat = format => format==='webm'?'webm':'mp4';
 export function h264QualityArgs(meta) {
+  if(meta.pixelExact)return ['-crf','0','-pix_fmt','rgb24'];
   if(!meta.quality)return ['-crf','15','-pix_fmt','yuv420p']; // legacy recovery
   const q=recordingQuality(meta);
   if(q.quality==='lossless')return ['-crf','0','-pix_fmt','yuv444p']; // lossless in encoded color space
   if(q.quality==='bitrate')return ['-b:v',q.videoKbps+'k','-maxrate',q.videoKbps+'k','-bufsize',q.videoKbps*2+'k','-pix_fmt','yuv420p'];
   return ['-crf',String({economy:30,balanced:23,high:15}[q.quality]),'-pix_fmt','yuv420p'];
 }
+export function h264VideoArgs(meta) {
+  const {width,height,scale}=meta;
+  const resize=meta.pixelExact?['-vf',`format=rgb24,scale=${width*scale}:${height*scale}:flags=neighbor`]:scale===1?[]:['-vf',`scale=${width*scale}:${height*scale}:flags=neighbor`];
+  return [...resize,'-c:v',meta.pixelExact?'libx264rgb':'libx264','-preset','ultrafast',...h264QualityArgs(meta)];
+}
 export function vp9QualityArgs(meta) {
-  if(!meta.quality||meta.quality==='lossless')return ['-lossless','1','-pix_fmt','gbrp'];
+  if(meta.pixelExact||!meta.quality||meta.quality==='lossless')return ['-lossless','1','-pix_fmt','gbrp'];
   const q=recordingQuality(meta);
   if(q.quality==='bitrate')return ['-b:v',q.videoKbps+'k','-pix_fmt','yuv420p'];
   return ['-b:v','0','-crf',String({economy:40,balanced:32,high:24}[q.quality]),'-pix_fmt','yuv420p'];

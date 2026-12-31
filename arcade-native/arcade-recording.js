@@ -2,7 +2,7 @@ import pcmModule from './recording-pcm.js?url&no-inline';
 import { RecordingCapture, RecordingClock } from './recording-capture.js';
 import { getRecording, listRecordings, deleteRecording } from './recording-storage.js';
 import {listRawRecordings, deleteRawRecording} from './recording-raw.js';
-import {recordingQuality,codecForFormat,canExportFormat} from './recording-quality.js';
+import {pixelExactQuality,codecForFormat,canExportFormat} from './recording-quality.js';
 import {RECORDING_FORMATS, exportRecording, deleteRecordingExports} from './recording-export.js';
 
 
@@ -10,22 +10,13 @@ function recordingOptions(actions, canvas, zh, onOpen) {
   const key = 'boss-rush-recording-options';
   const scales = [1, 2, 3, 4];
   const rates = [24, 60, 120];
-  const presets = [500, 2000, 8000];
-  let scale = 1, fps = 60, format = 'mp4', quality=recordingQuality({quality:'bitrate',videoKbps:2000});
+  let scale = 1, fps = 60, format = 'mp4', quality=pixelExactQuality();
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (scales.includes(saved?.scale)) scale = saved.scale;
     if (rates.includes(saved?.fps)) fps = saved.fps;
     if (RECORDING_FORMATS.includes(saved?.format)) format = saved.format;
-    // Migrate old quality presets to visible target-size choices; preserve explicit
-    // custom rates and lossless, and retain backup policy. Audio is automatic.
-    if(saved) {
-      quality=recordingQuality({...saved,audioKbps:128});
-      if(quality.quality!=='bitrate'&&quality.quality!=='lossless') {
-        quality.videoKbps={economy:500,balanced:2000,high:8000}[quality.quality];
-        quality.quality='bitrate';
-      }
-    }
+    if(saved) quality=pixelExactQuality({...saved,audioKbps:128});
   } catch { /* Storage may be unavailable. */ }
 
   const title = zh ? '录制设置' : 'Recording settings';
@@ -50,50 +41,33 @@ function recordingOptions(actions, canvas, zh, onOpen) {
       <fieldset><legend>${zh?'画面倍率':'Scale'}</legend><div class="record-choices" data-scale></div></fieldset>
       <fieldset><legend>${zh?'帧率':'Frame rate'}</legend><div class="record-choices" data-fps></div></fieldset>
       <fieldset><legend>${zh?'格式':'Format'}</legend><div class="record-choices" data-format></div></fieldset>
-      <fieldset><legend>${zh?'画质':'Quality'}</legend><div class="record-choices" data-quality></div>
-        <div class="record-quality-footer"><small data-size-estimate></small><button type="button" data-custom-toggle aria-expanded="false">${zh?'自定码率':'Custom bitrate'}</button></div>
-        <div data-bitrate-field hidden><label class="record-setting-row">${zh?'视频码率 (kbps)':'Video bitrate (kbps)'}<input data-bitrate type="number" min="100" max="50000" step="100" inputmode="numeric"></label><button type="button" data-apply-bitrate>${zh?'应用':'Apply'}</button></div>
-      </fieldset>
+
     </div>
     <details data-record-history><summary>${zh?'历史录像':'Saved recordings'}</summary><section data-recording-backups aria-live="polite"></section><label data-archive-label><input type="checkbox" data-archive> ${zh?'保留完整原始备份（占空间）':'Keep full source backup (uses extra space)'}</label></details>`;
   actions.append(trigger, panel);
-  const scaleGroup=panel.querySelector('[data-scale]'),fpsGroup=panel.querySelector('[data-fps]'),formatGroup=panel.querySelector('[data-format]'),qualityGroup=panel.querySelector('[data-quality]');
-  const bitrateInput=panel.querySelector('[data-bitrate]'),archiveInput=panel.querySelector('[data-archive]');
-  const customToggle=panel.querySelector('[data-custom-toggle]'),bitrateField=panel.querySelector('[data-bitrate-field]');
+  const scaleGroup=panel.querySelector('[data-scale]'),fpsGroup=panel.querySelector('[data-fps]'),formatGroup=panel.querySelector('[data-format]');
+  const archiveInput=panel.querySelector('[data-archive]');
   const history=panel.querySelector('[data-record-history]'),status=panel.querySelector('[data-record-status]');
-  const groups=[scaleGroup,fpsGroup,formatGroup,qualityGroup];
-  let customOpen=false;
+  const groups=[scaleGroup,fpsGroup,formatGroup];
   function persist(){try{localStorage.setItem(key,JSON.stringify({scale,fps,format,...quality}));}catch{}}
-  function values(group){return group===scaleGroup?scales:group===fpsGroup?rates:group===formatGroup?RECORDING_FORMATS:[...presets,'lossless'];}
-  function current(group){return group===scaleGroup?scale:group===fpsGroup?fps:group===formatGroup?format:quality.quality==='lossless'?'lossless':quality.videoKbps;}
+  function values(group){return group===scaleGroup?scales:group===fpsGroup?rates:RECORDING_FORMATS;}
+  function current(group){return group===scaleGroup?scale:group===fpsGroup?fps:format;}
   function refresh() {
     trigger.title=title+' · '+scale+'× · '+fps+' FPS';
-    const lossless=quality.quality==='lossless',custom=!lossless&&!presets.includes(quality.videoKbps);
     archiveInput.checked=quality.archiveRaw;
-    bitrateField.hidden=!customOpen;customToggle.setAttribute('aria-expanded',String(customOpen));
-    customToggle.textContent=customOpen?(zh?'收起':'Close'):(zh?'自定码率':'Custom bitrate');
-    customToggle.setAttribute('aria-pressed',String(custom));
-    const mb=((quality.videoKbps+128)*60/8000).toFixed(1);
-    panel.querySelector('[data-size-estimate]').textContent=lossless?(zh?'无损视频编码，文件较大':'Lossless video coding; larger files'): (custom?quality.videoKbps+' kbps · ':'')+(zh?'约 '+mb+' MB/分钟':'About '+mb+' MB/min');
     for(const group of groups)for(const option of group.children)option.setAttribute('aria-pressed',String(option.value===String(current(group))));
   }
   for(const group of groups)for(const value of values(group)){
     const option=document.createElement('button');option.type='button';option.value=String(value);
-    option.textContent=group===scaleGroup?value+'×':group===fpsGroup?value+' FPS':group===formatGroup?(value==='webm'?'WebM':value.toUpperCase()):value==='lossless'?(zh?'无损':'Lossless'):(value/1000)+' Mbps';
+    option.textContent=group===scaleGroup?value+'×':group===fpsGroup?value+' FPS':(value==='webm'?'WebM':value.toUpperCase());
     if(group===scaleGroup)option.title=canvas.width*value+'×'+canvas.height*value;
-    if(group===qualityGroup)option.title=value==='lossless'?(zh?'无损视频编码；音频仍压缩':'Lossless video coding; audio compressed'):(zh?'目标视频码率 ':'Target video bitrate ')+value+' kbps';
     option.onclick=()=>{
       if(group===scaleGroup)scale=value;
       else if(group===fpsGroup)fps=value;
-      else if(group===formatGroup)format=value;
-      else {if(value==='lossless')quality.quality='lossless';else {quality.quality='bitrate';quality.videoKbps=value;}customOpen=false;}
+      else format=value;
       refresh();persist();
     };group.append(option);
   }
-  customToggle.onclick=()=>{customOpen=!customOpen;if(customOpen)bitrateInput.value=quality.videoKbps;refresh();if(customOpen)bitrateInput.focus();};
-  function applyBitrate(){const value=Number(bitrateInput.value);if(!Number.isInteger(value)||value<100||value>50000){bitrateInput.reportValidity();return;}quality=recordingQuality({...quality,quality:'bitrate',videoKbps:value,audioKbps:128});customOpen=false;refresh();persist();customToggle.focus();}
-  panel.querySelector('[data-apply-bitrate]').onclick=applyBitrate;
-  bitrateInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyBitrate();}});
   archiveInput.onchange=()=>{quality.archiveRaw=archiveInput.checked;refresh();persist();};
   refresh();
   history.addEventListener('toggle',()=>{if(history.open&&!panel.hidden)onOpen?.(panel.querySelector('[data-recording-backups]'));});
@@ -182,8 +156,8 @@ export function bindArcadeRecording(host, canvas, runtime) {
             else if (data.type==='done') { if (frames!==entry.rawFrames) throw new Error('Recovery frame count mismatch'); resolve(); }
             else throw new Error(data.message || 'Unexpected recovery response');
           } catch(e) { reject(e); } };
-          const {game,created,fps,scale,width,height,sampleRate,quality,videoKbps,audioKbps,limitMiB,archiveRaw}=entry;
-          command({game,created,fps,scale,width,height,sampleRate,quality,videoKbps,audioKbps,limitMiB,archiveRaw,...(override||{}),codec,type:'start',id,rawId:entry.id,resume,resumeFrames:frames});
+          const {game,created,fps,scale,width,height,sampleRate,quality,pixelExact,videoKbps,audioKbps,limitMiB,archiveRaw}=entry;
+          command({game,created,fps,scale,width,height,sampleRate,quality,pixelExact,videoKbps,audioKbps,limitMiB,archiveRaw,...(override||{}),codec,type:'start',id,rawId:entry.id,resume,resumeFrames:frames});
         });
         const recovered = await getRecording(id);
         if (!recovered || recovered.frames!==entry.rawFrames) throw new Error('Incomplete recovered recording');
@@ -213,7 +187,7 @@ export function bindArcadeRecording(host, canvas, runtime) {
         const time = make('div', new Date(entry.created).toLocaleString());
         const summary = make('div', formatTime(Math.max(entry.frames||0,entry.rawFrames||0)/entry.fps) + ' · ' + formatSize((entry.bytes||0)+(entry.rawBytes||0)) + ' · ' + entry.fps + ' FPS');
         const q=entry.quality;
-        const qualityInfo=make('div', `${entry.scale}× · ${entry.width*entry.scale}×${entry.height*entry.scale}`+' · '+(q==='bitrate'?(entry.videoKbps/1000)+' Mbps':q==='lossless'?(zh?'无损':'Lossless'):(zh?'自动画质':'Automatic quality')));
+        const qualityInfo=make('div', `${entry.scale}× · ${entry.width*entry.scale}×${entry.height*entry.scale}`+' · '+(q==='bitrate'?(entry.videoKbps/1000)+' Mbps':q==='lossless'?(entry.pixelExact?(zh?'像素无损':'Pixel-exact'):(zh?'旧版无损':'Legacy lossless')):(zh?'自动画质':'Automatic quality')));
         const note=make('p',entry.rawFrames>(entry.frames||0)?(zh?'含尚未编码的原始数据，导出时恢复。':'Includes unencoded source data; restored on export.'):(entry.rawStart===0&&entry.rawFrames>0&&entry.rawFrames>=(entry.frames||0)?(zh?'完整原始备份':'Full source archive'):(zh?'压缩视频备份':'Compressed video backup')));
         const controls = document.createElement('div');
         const formats=make('div','');formats.className='record-choices';formats.setAttribute('role','group');formats.setAttribute('aria-label',zh?'导出格式':'Export format');
@@ -223,7 +197,7 @@ export function bindArcadeRecording(host, canvas, runtime) {
         const lockFormats=active=>{for(const b of formats.children)b.disabled=active||!canExportFormat(entry,b.value);};
         const fullRaw=entry.rawStart===0&&entry.rawFrames>0&&entry.rawFrames>=(entry.frames||0);
         if(!fullRaw)note.textContent+=' '+(entry.codec==='webm'?(zh?'可直接导出 WebM、MKV。':'Direct export: WebM, MKV.'):(zh?'可直接导出 MP4、MKV、MOV。':'Direct export: MP4, MKV, MOV.'));
-        const reencodeLabel=make('label','');const reencode=document.createElement('input');reencode.type='checkbox';reencodeLabel.append(reencode,document.createTextNode(zh?' 按当前画质与码率重新编码':' Re-encode using current quality/bitrate'));reencodeLabel.hidden=!fullRaw;
+        const reencodeLabel=make('label','');const reencode=document.createElement('input');reencode.type='checkbox';reencodeLabel.append(reencode,document.createTextNode(zh?' 从原始备份重新生成无损视频':' Rebuild lossless video from original backup'));reencodeLabel.hidden=!fullRaw;
         const save = make('button', zh ? '下载' : 'Download');
         const remove = make('button', zh ? '删除备份' : 'Delete backup');
         save.type = remove.type = 'button';
@@ -235,7 +209,7 @@ export function bindArcadeRecording(host, canvas, runtime) {
           const update=p=>{pct=Math.max(pct,p);save.textContent=pct+'%';show((zh?'导出 ':'Exporting ')+fmt.toUpperCase()+' '+pct+'%');};
           try {
             const codec=fmt==='mkv'&&entry.codec==='webm'?'webm':codecForFormat(fmt),same=codec===(entry.codec||'mp4');
-            const override=fullRaw&&reencode.checked?{quality:options.selected.quality,videoKbps:options.selected.videoKbps,audioKbps:options.selected.audioKbps}:null;
+            const override=fullRaw&&reencode.checked?{quality:'lossless',pixelExact:true,audioKbps:128}:null;
             const needsRecovery=(entry.rawFrames||0)>(entry.frames||0)||!same||!!override;
             const found=needsRecovery?await recoverRaw(entry,update,codec,override):await getRecording(entry.id);
             if(!found)throw new Error('No committed video');
@@ -471,7 +445,7 @@ export function bindArcadeRecording(host, canvas, runtime) {
       if(recording!==session)return;
       if(!mixer)throw new Error(zh?'游戏音频接口不可用，无法保证完整录制':'Game audio interface unavailable; cannot guarantee a complete recording');
       session.sampleRate=mixer.sampleRate;
-      const meta={type:'start',id:session.id,game:host.dataset.game,created,scale:session.scale,fps:session.fps,width:session.width,height:session.height,sampleRate:session.sampleRate,codec:session.codec,quality:session.quality,videoKbps:session.videoKbps,audioKbps:session.audioKbps,limitMiB:session.limitMiB,archiveRaw:session.archiveRaw};
+      const meta={type:'start',id:session.id,game:host.dataset.game,created,scale:session.scale,fps:session.fps,width:session.width,height:session.height,sampleRate:session.sampleRate,codec:session.codec,quality:session.quality,pixelExact:session.pixelExact,videoKbps:session.videoKbps,audioKbps:session.audioKbps,limitMiB:session.limitMiB,archiveRaw:session.archiveRaw};
       const maybeBegin=session.maybeBegin=()=>{if(recording===session&&session.rawReady&&!session.queue){clearTimeout(session.deadline);begin(session,mixer);}};
       const raw=session.rawWorker=new Worker(new URL('./recording-raw-worker.js',import.meta.url),{type:'module'});
       raw.onerror=e=>fail(session,new Error(e.message||'Source backup worker failed'));

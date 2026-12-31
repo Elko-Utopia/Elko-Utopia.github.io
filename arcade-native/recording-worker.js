@@ -5,7 +5,7 @@ import wasmPath from '@ffmpeg/core/wasm?url';
 import { PALETTE_U32 } from './image';
 import { newMp4Timeline, stitchMp4, audioSampleCount } from './recording-mp4.js';
 import {readRawBatch} from './recording-raw.js';
-import {h264QualityArgs} from './recording-quality.js';
+import {h264VideoArgs} from './recording-quality.js';
 import {newWebmMux,webmVideoArgs,webmAudioArgs} from './recording-webm.js';
 import { createRecordingStore, getRecording } from './recording-storage.js';
 let core, store, settings, timeline, webmMux, webmParts, lastError = '', busy = false, closed = false;
@@ -20,7 +20,7 @@ async function start(data) {
   settings = data;
   timeline = newMp4Timeline(data.fps, data.sampleRate);
   if (![1, 2, 3, 4].includes(data.scale) || data.width <= 0 || data.height <= 0 || data.width * data.height > 65536 || (data.width * data.scale) % 2 || (data.height * data.scale) % 2) throw new Error('Invalid recording dimensions');
-  const meta={id:data.id,game:data.game,created:data.created,fps:data.fps,scale:data.scale,width:data.width,height:data.height,sampleRate:data.sampleRate,codec:data.codec||'mp4',quality:data.quality,videoKbps:data.videoKbps,audioKbps:data.audioKbps,limitMiB:data.limitMiB,archiveRaw:data.archiveRaw};
+  const meta={id:data.id,game:data.game,created:data.created,fps:data.fps,scale:data.scale,width:data.width,height:data.height,sampleRate:data.sampleRate,codec:data.codec||'mp4',quality:data.quality,pixelExact:data.pixelExact===true,videoKbps:data.videoKbps,audioKbps:data.audioKbps,limitMiB:data.limitMiB,archiveRaw:data.archiveRaw};
   if(data.resume){
     const prior=await getRecording(data.id);if(!prior||prior.frames!==data.resumeFrames)throw Error('Recovery watermark changed');
     timeline.frames=prior.frames;
@@ -58,9 +58,8 @@ async function encode({pixels, pcm, count, startFrame}) {
       webmParts=[];const frames=await webmMux.append(core.FS.readFile('batch.ivf'),sampleRate?core.FS.readFile('batch.opus'):null,count);
       const commit=store.append(webmParts,frames);timeline.frames=frames;webmParts=null;postMessage({type:'committed',...commit});return;
     }
-    const resize = scale === 1 ? [] : ['-vf', 'scale=' + width * scale + ':' + height * scale + ':flags=neighbor'];
-    run('-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', width + 'x' + height, '-framerate', String(fps), '-i', 'batch.rgba', ...audio,
-      ...resize, '-c:v', 'libx264', '-preset', 'ultrafast', ...h264QualityArgs(settings), '-threads', '1', '-bf', '0',
+      run('-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', width + 'x' + height, '-framerate', String(fps), '-i', 'batch.rgba', ...audio,
+      ...h264VideoArgs(settings), '-threads', '1', '-bf', '0',
       '-g', String(fps * 2 + 1), '-sc_threshold', '0', '-video_track_timescale', '120000',
       ...(sampleRate ? ['-c:a', 'aac', '-b:a', (settings.audioKbps||128)+'k', '-af', 'asetpts=PTS+1024/SR/TB'] : ['-an']),
       '-movflags', '+empty_moov+default_base_moof+frag_keyframe+separate_moof', '-f', 'mp4', 'batch.mp4');
