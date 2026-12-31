@@ -128,7 +128,7 @@ export function bindArcadeControls(host, controller, text, onStatus) {
   observer.observe(host.querySelector('[data-screen]'));
   host.dataset.alignedTools = '';
   align();
-  const removeRecording = bindArcadeRecording(host, canvas, runtime, onStatus);
+  const removeRecording = bindArcadeRecording(host, canvas, runtime);
 
   return () => {
     observer.disconnect();

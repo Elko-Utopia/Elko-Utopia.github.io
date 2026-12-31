@@ -32,7 +32,13 @@ export async function openRawStore(meta){
       if(z.length<payload.length){payload=z;compressed=1;}
     }catch{/* Store original bytes if compression fails. */}}
     const header=new Uint8Array(HEADER),v=view(header);v.setUint32(0,MAGIC);v.setUint32(4,frames);v.setUint32(8,count);v.setUint32(12,p.length);v.setUint32(16,a.length);v.setUint32(20,pixels.BYTES_PER_ELEMENT);v.setUint32(24,compressed);v.setUint32(28,payload.length);header.set(new Uint8Array(await crypto.subtle.digest('SHA-256',payload)),32);
-    await write(dir,name(frames),[header,payload]);frames+=count;bytes+=HEADER+payload.length;return {frames,bytes};
+    try{await write(dir,name(frames),[header,payload]);}
+    catch(error){
+      // Remove only the unacknowledged file; retry the same batch.
+      try{await dir.removeEntry(name(frames));}catch{}
+      throw error;
+    }
+    frames+=count;bytes+=HEADER+payload.length;return {frames,bytes};
   },async prune(endFrame){
     if(meta.archiveRaw!==false)return {frames,bytes};
     if(!Number.isSafeInteger(endFrame)||endFrame<0||endFrame>frames)throw new Error('Invalid prune watermark');
