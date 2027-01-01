@@ -482,6 +482,186 @@
     "bytes": 85784,
     "widths": []
   },
+  "/assets/portfolio/personal/boss-rush-hard/blink.webp": {
+    "bytes": 40814,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hard/danmaku.webp": {
+    "bytes": 26622,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hard/fission.webp": {
+    "bytes": 23588,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hard/hybrid.webp": {
+    "bytes": 42482,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hard/laser.webp": {
+    "bytes": 15212,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hard/obstacle.webp": {
+    "bytes": 98646,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hard/rush.webp": {
+    "bytes": 21740,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hard/summoner.webp": {
+    "bytes": 21000,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hard/turret.webp": {
+    "bytes": 15538,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hard/wall.webp": {
+    "bytes": 54330,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/blink.webp": {
+    "bytes": 69686,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/danmaku.webp": {
+    "bytes": 24056,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/fission.webp": {
+    "bytes": 24480,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/hybrid.webp": {
+    "bytes": 94758,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/laser.webp": {
+    "bytes": 22082,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/obstacle.webp": {
+    "bytes": 24924,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/rush.webp": {
+    "bytes": 59980,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/summoner.webp": {
+    "bytes": 19008,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/turret.webp": {
+    "bytes": 37798,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
+  "/assets/portfolio/personal/boss-rush-hell/wall.webp": {
+    "bytes": 40006,
+    "widths": [
+      320,
+      640,
+      1024
+    ],
+    "format": "webp"
+  },
   "/assets/portfolio/personal/ClassicalSketching/Agrippa.webp": {
     "bytes": 2348664,
     "widths": [
